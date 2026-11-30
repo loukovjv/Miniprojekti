@@ -1,0 +1,6 @@
+[MAIN]
+py-version=3.12
+fail-under=8.0
+
+[FORMAT]
+max-line-length=100
