@@ -47,3 +47,7 @@ Aja testit:
 ```
 
 Tarkempi raportti on tiedostossa `robot-results/log.html`. JavaScriptin yksikkötestit ajetaan edelleen komennolla `npm test`.
+
+Linkki testikattavuusraporttiin:
+
+https://app.codecov.io/github/loukovjv/miniprojekti
