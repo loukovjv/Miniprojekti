@@ -1,7 +1,8 @@
 import {
     addReference,
     ensureReferenceIds,
-    updateReference
+    updateReference,
+    createBibtex
 } from "./referenceLogic.js";
 
 const editor = document.querySelector("#reference-editor");
@@ -19,51 +20,6 @@ const exportButton = document.querySelector("#export-bibtex");
 
 let editModeOn = false;
 let editingReferenceId = null;
-
-/**
- * Escapes special characters in BibTeX fields.
- *
- * @param {string} value
- * @returns {string}
- */
-function escapeBibtex(value) {
-    const replacements = {
-        "\\": "\\textbackslash{}",
-        "{": "\\{",
-        "}": "\\}",
-        "#": "\\#",
-        "$": "\\$",
-        "%": "\\%",
-        "&": "\\&",
-        "_": "\\_",
-        "~": "\\textasciitilde{}",
-        "^": "\\textasciicircum{}"
-    };
-
-    return String(value).replace(/[\\{}#$%&_~^]/g, (character) =>
-        replacements[character]
-    );
-}
-
-/**
- * Converts saved references into BibTeX format.
- *
- * @returns {string}
- */
-function createBibtex() {
-    return references.map((reference, index) => {
-        const key = `${reference.author}-${reference.year}-${index + 1}`
-            .normalize("NFD")
-            .replace(/[\u0300-\u036f]/g, "")
-            .replace(/[^a-zA-Z0-9-]/g, "-");
-
-        return `@misc{${key},
-  author = {${escapeBibtex(reference.author)}},
-  title = {${escapeBibtex(reference.title)}},
-  year = {${escapeBibtex(reference.year)}}
-}`;
-    }).join("\n\n");
-}
 
 /** @type {Reference[]} */
 let references = [];
@@ -261,7 +217,7 @@ exportButton.addEventListener("click", () => {
         return;
     }
 
-    const bibtex = createBibtex();
+    const bibtex = createBibtex(references);
     const blob = new Blob([bibtex], {
         type: "application/x-bibtex;charset=utf-8"
     });

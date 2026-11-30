@@ -144,3 +144,50 @@ export function updateReference(references, id, updatedReference) {
 export function formatReference(reference) {
     return `${reference.author}. (${reference.year}). ${reference.title}.`;
 }
+
+/**
+ * Escapes special characters in BibTeX fields.
+ *
+ * @param {string} value
+ * @returns {string}
+ */
+function escapeBibtex(value) {
+    const replacements = {
+        "\\": "\\textbackslash{}",
+        "{": "\\{",
+        "}": "\\}",
+        "#": "\\#",
+        "$": "\\$",
+        "%": "\\%",
+        "&": "\\&",
+        "_": "\\_",
+        "~": "\\textasciitilde{}",
+        "^": "\\textasciicircum{}"
+    };
+
+    return String(value).replace(/[\\{}#$%&_~^]/g, (character) =>
+        replacements[character]
+    );
+}
+
+/**
+ * Converts saved references into BibTeX format.
+ *
+ * @param {Reference[]} references
+ * @returns {string}
+ */
+export function createBibtex(references) {
+    return references.map((reference, index) => {
+        const key = `${reference.author}-${reference.year}-${index + 1}`
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[^a-zA-Z0-9-]/g, "-")
+            .replace(/-+/g, "-");
+
+        return `@misc{${key},
+  author = {${escapeBibtex(reference.author)}},
+  title = {${escapeBibtex(reference.title)}},
+  year = {${escapeBibtex(reference.year)}}
+}`;
+    }).join("\n\n");
+}
