@@ -15,9 +15,55 @@ const message = document.querySelector("#message");
 const referenceList = document.querySelector("#reference-list");
 const emptyMessage = document.querySelector("#empty-reference-message");
 const editButton = document.querySelector("#edit");
+const exportButton = document.querySelector("#export-bibtex");
 
 let editModeOn = false;
 let editingReferenceId = null;
+
+/**
+ * Escapes special characters in BibTeX fields.
+ *
+ * @param {string} value
+ * @returns {string}
+ */
+function escapeBibtex(value) {
+    const replacements = {
+        "\\": "\\textbackslash{}",
+        "{": "\\{",
+        "}": "\\}",
+        "#": "\\#",
+        "$": "\\$",
+        "%": "\\%",
+        "&": "\\&",
+        "_": "\\_",
+        "~": "\\textasciitilde{}",
+        "^": "\\textasciicircum{}"
+    };
+
+    return String(value).replace(/[\\{}#$%&_~^]/g, (character) =>
+        replacements[character]
+    );
+}
+
+/**
+ * Converts saved references into BibTeX format.
+ *
+ * @returns {string}
+ */
+function createBibtex() {
+    return references.map((reference, index) => {
+        const key = `${reference.author}-${reference.year}-${index + 1}`
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[^a-zA-Z0-9-]/g, "-");
+
+        return `@misc{${key},
+  author = {${escapeBibtex(reference.author)}},
+  title = {${escapeBibtex(reference.title)}},
+  year = {${escapeBibtex(reference.year)}}
+}`;
+    }).join("\n\n");
+}
 
 /** @type {Reference[]} */
 let references = [];
@@ -207,4 +253,29 @@ editButton.addEventListener("click", (event) => {
     editModeOn = false;
     renderReferences();
     setFormMode(false);
+});
+
+exportButton.addEventListener("click", () => {
+    if (references.length === 0) {
+        message.textContent = "Ei tallennettuja viitteitä vietäväksi.";
+        return;
+    }
+
+    const bibtex = createBibtex();
+    const blob = new Blob([bibtex], {
+        type: "application/x-bibtex;charset=utf-8"
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "viitteet.bib";
+    document.body.append(link);
+    link.click();
+    link.remove();
+
+    URL.revokeObjectURL(url);
+
+    message.textContent = "BibTeX-tiedosto ladattu onnistuneesti!";
 });
