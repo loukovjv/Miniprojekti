@@ -1,3 +1,5 @@
+"""Run Robot Framework acceptance tests using a local HTTP server."""
+
 import os
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -8,6 +10,7 @@ from robot import run
 
 
 def main():
+    """Start the local server and run the acceptance test suite."""
     suite = Path(__file__).resolve().parent
     project = suite.parents[1]
     os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(project / ".playwright"))
