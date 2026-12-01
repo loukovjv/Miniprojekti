@@ -1,3 +1,5 @@
 /.venv/
 /.playwright/
 /robot-results/
+log.html
+report.html

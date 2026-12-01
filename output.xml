@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<robot generator="Robot 7.5.1 (Python 3.13.7 on win32)" generated="2026-11-30T17:18:35.179303" rpa="false" schemaversion="5">
+<suite id="s1" name="References" source="C:\kurssit\ohjelmistotuotanto\miniprojekti\tests\acceptance\references.robot">
+<kw name="New Browser" type="SETUP">
+<msg time="2026-11-30T17:18:35.480782" level="FAIL">No keyword with name 'New Browser' found.</msg>
+<arg>chromium</arg>
+<arg>headless=${True}</arg>
+<status status="FAIL" start="2026-11-30T17:18:35.479968" elapsed="0.001067">No keyword with name 'New Browser' found.</status>
+</kw>
+<test id="s1-t1" name="Tallennettu viite säilyy sivun päivityksen jälkeen" line="8">
+<status status="FAIL" start="2026-11-30T17:18:35.483720" elapsed="0.001575">Parent suite setup failed:
+No keyword with name 'New Browser' found.</status>
+</test>
+<test id="s1-t2" name="Lomakkeen tyhjennys palauttaa oletusarvot" line="15">
+<status status="FAIL" start="2026-11-30T17:18:35.486231" elapsed="0.001225">Parent suite setup failed:
+No keyword with name 'New Browser' found.</status>
+</test>
+<test id="s1-t3" name="Samaa viitettä ei voi tallentaa kahdesti" line="23">
+<status status="FAIL" start="2026-11-30T17:18:35.488248" elapsed="0.005042">Parent suite setup failed:
+No keyword with name 'New Browser' found.</status>
+</test>
+<test id="s1-t4" name="Puuttuva tekijä estää tallentamisen" line="31">
+<status status="FAIL" start="2026-11-30T17:18:35.494771" elapsed="0.001879">Parent suite setup failed:
+No keyword with name 'New Browser' found.</status>
+</test>
+<status status="FAIL" start="2026-11-30T17:18:35.188037" elapsed="0.310793">Suite setup failed:
+No keyword with name 'New Browser' found.</status>
+</suite>
+<statistics>
+<total>
+<stat pass="0" fail="4" skip="0">All Tests</stat>
+</total>
+<tag>
+</tag>
+<suite>
+<stat name="References" id="s1" pass="0" fail="4" skip="0">References</stat>
+</suite>
+</statistics>
+<errors>
+<msg time="2026-11-30T17:18:35.468820" level="ERROR">Error in file 'C:\kurssit\ohjelmistotuotanto\miniprojekti\tests\acceptance\references.robot' on line 2: Importing library 'Browser' failed: ModuleNotFoundError: No module named 'Browser'
+Traceback (most recent call last):
+  None
+PYTHONPATH:
+  C:\kurssit\ohjelmistotuotanto\miniprojekti
+  C:\Users\Valtteri\AppData\Local\Programs\Python\Python313\python313.zip
+  C:\Users\Valtteri\AppData\Local\Programs\Python\Python313\DLLs
+  C:\Users\Valtteri\AppData\Local\Programs\Python\Python313\Lib
+  C:\Users\Valtteri\AppData\Local\Programs\Python\Python313
+  C:\Users\Valtteri\AppData\Local\Programs\Python\Python313\Lib\site-packages
+  C:\Users\Valtteri\AppData\Local\Programs\Python\Python313\Lib\site-packages\win32
+  C:\Users\Valtteri\AppData\Local\Programs\Python\Python313\Lib\site-packages\win32\lib
+  C:\Users\Valtteri\AppData\Local\Programs\Python\Python313\Lib\site-packages\Pythonwin</msg>
+</errors>
+</robot>

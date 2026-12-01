@@ -8,6 +8,9 @@ Linkki CI-palveluun:
 Linkki sivustolle:
 https://users.jyu.fi/~loukovjv/miniprojekti/index.html
 
+Linkki testikattavuusraporttiin:
+https://app.codecov.io/github/loukovjv/miniprojekti
+
 Linkki lisenssiin:
 [MIT-lisenssi](LICENSE)
 
