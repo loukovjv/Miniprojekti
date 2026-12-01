@@ -145,6 +145,7 @@ export function formatReference(reference) {
     return `${reference.author}. (${reference.year}). ${reference.title}.`;
 }
 
+
 /**
  * Escapes special characters in BibTeX fields.
  *
@@ -165,7 +166,7 @@ function escapeBibtex(value) {
         "^": "\\textasciicircum{}"
     };
 
-    return String(value).replace(/[\\{}#$%&_~^]/g, (character) =>
+    return String(value).replace(/[\\{}#$%&_~^]/g, character =>
         replacements[character]
     );
 }
