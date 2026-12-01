@@ -185,3 +185,33 @@ test("Reference is formatted in APA 7 style", () => {
         "Matti Meikalainen. (2024). JavaScript."
     );
 });
+
+
+test("Year containing letters is rejected", () => {
+    assert.equal(
+        validateReference("Matti", "JavaScript", "20ab"),
+        false
+    );
+});
+
+test("Year zero is rejected", () => {
+    assert.equal(
+        validateReference("Matti", "JavaScript", "0"),
+        false
+    );
+});
+
+test("Negative year is rejected", () => {
+    assert.equal(
+        validateReference("Matti", "JavaScript", "-2024"),
+        false
+    );
+});
+
+test("Whitespace-only author is rejected", () => {
+    assert.equal(
+        validateReference("   ", "JavaScript", "2024"),
+        false
+    );
+});
+
