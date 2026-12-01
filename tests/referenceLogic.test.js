@@ -8,7 +8,8 @@ import {
     addReference,
     ensureReferenceIds,
     updateReference,
-    formatReference
+    formatReference,
+    createBibtex
 } from "../referenceLogic.js";
 
 test("Valid reference is accepted", () => {
@@ -184,4 +185,139 @@ test("Reference is formatted in APA 7 style", () => {
         }),
         "Matti Meikalainen. (2024). JavaScript."
     );
+});
+
+
+test("Whitespace-only author is rejected", () => {
+    assert.equal(
+        validateReference("   ", "JavaScript", "2024"),
+        false
+    );
+});
+
+test("Whitespace-only title is rejected", () => {
+    assert.equal(
+        validateReference("Matti", "   ", "2024"),
+        false
+    );
+});
+
+test("Whitespace-only year is rejected", () => {
+    assert.equal(
+        validateReference("Matti", "JavaScript", "   "),
+        false
+    );
+});
+
+test("Year below 1 is rejected", () => {
+    assert.equal(
+        validateReference("Matti", "JavaScript", "0"),
+        false
+    );
+});
+
+test("Non-numeric year is rejected", () => {
+    assert.equal(
+        validateReference("Matti", "JavaScript", "abc"),
+        false
+    );
+});
+
+test("Missing reference ID returns false when updating", () => {
+    const references = [
+        { id: "first", author: "Matti", title: "JavaScript", year: 2024 }
+    ];
+
+    assert.equal(
+        updateReference(references, "missing", {
+            author: "Liisa",
+            title: "Testing",
+            year: 2023
+        }),
+        false
+    );
+});
+
+test("Invalid reference is not added", () => {
+    const references = [];
+
+    assert.equal(
+        addReference(references, {
+            author: "",
+            title: "JavaScript",
+            year: 2024
+        }),
+        false
+    );
+
+    assert.equal(references.length, 0);
+});
+
+test("Missing ID is assigned", () => {
+    const references = [
+        { author: "Matti", title: "JavaScript", year: 2024 }
+    ];
+
+    assert.equal(ensureReferenceIds(references), true);
+    assert.ok(references[0].id);
+});
+
+test("Empty ID is replaced", () => {
+    const references = [
+        { id: " ", author: "Matti", title: "JavaScript", year: 2024 }
+    ];
+
+    assert.equal(ensureReferenceIds(references), true);
+    assert.notEqual(references[0].id, " ");
+});
+
+test("BibTeX special characters are escaped", () => {
+    const result = createBibtex([
+        {
+            author: "Matti & Liisa",
+            title: "JavaScript_100%",
+            year: 2024
+        }
+    ]);
+
+    assert.ok(result.includes("Matti \\& Liisa"));
+    assert.ok(result.includes("JavaScript\\_100\\%"));
+});
+
+test("Empty reference collection produces empty BibTeX", () => {
+    assert.equal(createBibtex([]), "");
+});
+
+test("BibTeX key removes accents and special characters", () => {
+    const result = createBibtex([
+        {
+            author: "Éva / O'Neil",
+            title: "Testing",
+            year: 2024
+        }
+    ]);
+
+    assert.ok(result.includes("@misc{Eva-O-Neil-2024-1,"));
+});
+
+test("Invalid reference is not updated", () => {
+    const references = [
+        {
+            id: "1",
+            author: "Old Author",
+            title: "Old Title",
+            year: 2020
+        }
+    ];
+
+    const result = updateReference(references, "1", {
+        author: "",
+        title: "New Title",
+        year: 2024
+    });
+
+    assert.equal(result, false);
+    assert.equal(references[0].author, "Old Author");
+    assert.equal(references[0].title, "Old Title");
+    assert.equal(references[0].year, 2020);
 });
