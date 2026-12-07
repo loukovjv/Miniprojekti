@@ -165,12 +165,16 @@ setFormMode(false);
  */
 function setFilterMode(isFiltering) {
     filterModeOn = isFiltering;
+    filterButton.textContent = isFiltering
+        ? "Poistu suodatustilasta"
+        : "Suodata viitteitä";
     author.required = !isFiltering;
     title.required = !isFiltering;
     year.required = !isFiltering;
 
     if (isFiltering) {
         form.reset();
+        year.value = "";
         formHeader.textContent = "Suodata viitteitä";
         submitButton.textContent = "Suodata";
         return;
@@ -243,6 +247,11 @@ editButton.addEventListener("click", (event) => {
     event.preventDefault();
 
     if (!editModeOn) {
+        filterModeOn = false;
+        author.required = true;
+        title.required = true;
+        year.required = true;
+
         editModeOn = true;
         renderReferencesEditMode();
         formHeader.textContent = "Muokkaa viitettä";
