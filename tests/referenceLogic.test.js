@@ -9,7 +9,8 @@ import {
     ensureReferenceIds,
     updateReference,
     formatReference,
-    createBibtex
+    createBibtex,
+    filterReferences
 } from "../referenceLogic.js";
 
 test("Valid reference is accepted", () => {
@@ -341,4 +342,91 @@ test("Invalid reference is not updated", () => {
     assert.equal(references[0].author, "Old Author");
     assert.equal(references[0].title, "Old Title");
     assert.equal(references[0].year, 2020);
+});
+
+test("References are filtered by author", () => {
+    const references = [
+        { author: "Matti Meikäläinen", title: "JavaScript", year: 2024 },
+        { author: "Liisa Virtanen", title: "Testing", year: 2023 },
+        { author: "Matti Korhonen", title: "Programming", year: 2022 },
+        { author: "Matti Meikäläinen & Liisa Virtanen", title: "Software Design", year: 2021 },
+        { author: "Matti Meikäläinen, Liisa Virtanen & Pekka Laine", title: "Software Engineering", year: 2020 }
+    ];
+
+    const result = filterReferences(references, "Matti", "", "");
+
+    assert.equal(result.length, 4);
+    assert.equal(result[0].author, "Matti Meikäläinen");
+    assert.equal(result[1].author, "Matti Korhonen");
+    assert.equal(result[2].author, "Matti Meikäläinen & Liisa Virtanen");
+    assert.equal(result[3].author, "Matti Meikäläinen, Liisa Virtanen & Pekka Laine");
+});
+
+test("References are filtered by title", () => {
+    const references = [
+        { author: "Matti", title: "JavaScript Basics", year: 2024 },
+        { author: "Liisa", title: "Software Testing", year: 2023 },
+        { author: "Pekka", title: "Advanced JavaScript", year: 2022 },
+        { author: "Anna", title: "Python Programming", year: 2021 }
+    ];
+
+    const result = filterReferences(references, "", "JavaScript", "");
+
+    assert.equal(result.length, 2);
+    assert.equal(result[0].title, "JavaScript Basics");
+    assert.equal(result[1].title, "Advanced JavaScript");
+});
+
+test("References are filtered by publication year", () => {
+    const references = [
+        { author: "Matti", title: "JavaScript", year: 2024 },
+        { author: "Liisa", title: "Testing", year: 2023 },
+        { author: "Pekka", title: "Programming", year: 2024 },
+        { author: "Anna", title: "Python", year: 2022 }
+    ];
+
+    const result = filterReferences(references, "", "", "2024");
+
+    assert.equal(result.length, 2);
+    assert.equal(result[0].year, 2024);
+    assert.equal(result[1].year, 2024);
+});
+
+test("References are filtered by multiple criteria", () => {
+    const references = [
+        { author: "Matti Meikäläinen", title: "JavaScript Basics", year: 2024 },
+        { author: "Liisa Virtanen", title: "JavaScript Testing", year: 2024 },
+        { author: "Matti Korhonen", title: "Python Programming", year: 2024 },
+        { author: "Matti Meikäläinen", title: "JavaScript Advanced", year: 2023 }
+    ];
+
+    const result = filterReferences(references, "Matti", "JavaScript", "2024");
+
+    assert.equal(result.length, 1);
+    assert.equal(result[0].author, "Matti Meikäläinen");
+    assert.equal(result[0].title, "JavaScript Basics");
+});
+
+test("Empty filter criteria return all references", () => {
+    const references = [
+        { author: "Matti", title: "JavaScript", year: 2024 },
+        { author: "Liisa", title: "Testing", year: 2023 },
+        { author: "Pekka", title: "Programming", year: 2022 }
+    ];
+
+    const result = filterReferences(references, "", "", "");
+
+    assert.equal(result.length, 3);
+});
+
+test("Reference filtering is case-insensitive", () => {
+    const references = [
+        { author: "Matti Meikäläinen", title: "JavaScript Basics", year: 2024 },
+        { author: "Liisa Virtanen", title: "Python Programming", year: 2023 }
+    ];
+
+    const result = filterReferences(references, "matti", "javascript", "");
+
+    assert.equal(result.length, 1);
+    assert.equal(result[0].author, "Matti Meikäläinen");
 });
