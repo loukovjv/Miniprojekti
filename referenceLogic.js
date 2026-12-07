@@ -147,6 +147,27 @@ export function formatReference(reference) {
 
 
 /**
+ * Filters references by author, title and publication year.
+ *
+ * @param {Reference[]} references
+ * @param {string} author
+ * @param {string} title
+ * @param {string} year
+ * @returns {Reference[]}
+ */
+export function filterReferences(references, author, title, year) {
+    return references.filter(reference =>
+        reference.author.toLowerCase().includes(author.trim().toLowerCase()) &&
+        reference.title.toLowerCase().includes(title.trim().toLowerCase()) &&
+        (
+            year.trim() === "" ||
+            String(reference.year) === year.trim()
+        )
+    );
+}
+
+
+/**
  * Escapes special characters in BibTeX fields.
  *
  * @param {string} value
