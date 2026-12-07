@@ -2,7 +2,8 @@ import {
     addReference,
     ensureReferenceIds,
     updateReference,
-    createBibtex
+    createBibtex,
+    filterReferences
 } from "./referenceLogic.js";
 
 const editor = document.querySelector("#reference-editor");
@@ -17,9 +18,11 @@ const referenceList = document.querySelector("#reference-list");
 const emptyMessage = document.querySelector("#empty-reference-message");
 const editButton = document.querySelector("#edit");
 const exportButton = document.querySelector("#export-bibtex");
+const filterButton = document.querySelector("#filter");
 
 let editModeOn = false;
 let editingReferenceId = null;
+let filterModeOn = false;
 
 /** @type {Reference[]} */
 let references = [];
@@ -42,11 +45,11 @@ if (ensureReferenceIds(references)) {
  *
  * @returns {void}
  */
-function renderReferences() {
+function renderReferences(referencesToRender = references) {
     referenceList.replaceChildren();
     editButton.textContent = "Muokkaustila";
 
-    const sortedReferences = [...references].sort((first, second) =>
+    const sortedReferences = [...referencesToRender].sort((first, second) =>
         first.author.localeCompare(second.author, "fi")
     );
 
@@ -63,7 +66,14 @@ function renderReferences() {
     }
 
     emptyMessage.hidden = sortedReferences.length !== 0;
+
+    if (sortedReferences.length === 0) {
+    emptyMessage.textContent = references.length === 0
+        ? "Tallennettuja viitteitä ei ole."
+        : "Hakuehdoilla ei löytynyt viitteitä.";
+    }
 }
+
 
 /**
  * Renders all saved references as a sorted APA 7 reference list as clickable links.
@@ -147,6 +157,28 @@ function setFormMode(isEditing, reference = null) {
 renderReferences();
 setFormMode(false);
 
+/**
+ * Updates the reference form state for filtering references.
+ *
+ * @param {boolean} isFiltering
+ * @returns {void}
+ */
+function setFilterMode(isFiltering) {
+    filterModeOn = isFiltering;
+    author.required = !isFiltering;
+    title.required = !isFiltering;
+    year.required = !isFiltering;
+
+    if (isFiltering) {
+        form.reset();
+        formHeader.textContent = "Suodata viitteitä";
+        submitButton.textContent = "Suodata";
+        return;
+    }
+
+    setFormMode(false);
+}
+
 /** Focuses the author field when the editor opens. */
 editor.addEventListener("toggle", () => {
     if (editor.open) {
@@ -164,6 +196,18 @@ form.addEventListener("reset", () => {
 
 form.addEventListener("submit", (event) => {
     event.preventDefault();
+    if (filterModeOn) {
+        const filteredReferences = filterReferences(
+            references,
+            author.value,
+            title.value,
+            year.value
+        );
+
+        renderReferences(filteredReferences);
+        message.textContent = `${filteredReferences.length} viitettä löytyi.`;
+        return;
+    }
 
     const reference = {
         author: author.value,
@@ -209,6 +253,19 @@ editButton.addEventListener("click", (event) => {
     editModeOn = false;
     renderReferences();
     setFormMode(false);
+});
+
+filterButton.addEventListener("click", () => {
+    if (!filterModeOn) {
+        filterModeOn = true;
+        editModeOn = false;
+        setFilterMode(true);
+        return;
+    }
+
+    filterModeOn = false;
+    setFilterMode(false);
+    renderReferences();
 });
 
 exportButton.addEventListener("click", () => {

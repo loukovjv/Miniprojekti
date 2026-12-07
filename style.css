@@ -28,7 +28,7 @@ body {
 }
 
 main {
-  max-width: 960px;
+  max-width: 1200px;
   margin: 0 auto;
   display: grid;
   grid-template-columns: minmax(320px, 640px) minmax(320px, 1fr);
@@ -178,7 +178,8 @@ main {
 
 #edit,
 #delete,
-#export-bibtex {
+#export-bibtex,
+#filter {
   display: inline-flex;
   gap: 0.5rem;
   padding: 0.5rem 1rem;
@@ -204,6 +205,11 @@ main {
   background-color: darkgray;
 }
 
+#filter {
+  background-color: #2563eb;
+  white-space: nowrap;
+}
+
 .rivi {
   display: flex;
   justify-content: space-between;
@@ -225,15 +231,23 @@ main {
   transform: translateY(-1px);
 }
 
+#filter:hover {
+  background: #1d4ed8;
+  transform: translateY(-1px);
+}
+
+
 #edit:active,
 #delete:active,
-#export-bibtex:active {
+#export-bibtex:active,
+#filter:active {
   transform: translateY(0);
 }
 
 #edit:focus-visible,
 #delete:focus-visible,
-#export-bibtex:focus-visible {
+#export-bibtex:focus-visible,
+#filter:focus-visible {
   outline: 3px solid #93c5fd;
   outline-offset: 2px;
 }
