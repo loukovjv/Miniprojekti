@@ -213,3 +213,93 @@ export function createBibtex(references) {
 }`;
     }).join("\n\n");
 }
+
+/**
+ * Extracts a DOI from an ACM Digital Library URL.
+ *
+ * @param {string} url
+ * @returns {string | null} DOI if the URL is a valid ACM link, otherwise null.
+ */
+export function extractAcmDoi(url) {
+    try {
+        const parsedUrl = new URL(url);
+
+        if (parsedUrl.hostname !== "dl.acm.org") {
+            return null;
+        }
+
+        const match = parsedUrl.pathname.match(/^\/doi\/(10\.\d{4,9}\/.+)$/);
+
+        return match ? decodeURIComponent(match[1]) : null;
+    } catch {
+        return null;
+    }
+}
+
+
+/**
+ * Fetches publication metadata from Crossref using a DOI.
+ *
+ * @param {string} doi
+ * @param {Function} fetchFunction
+ * @returns {Promise<{author: string, title: string, year: string}>}
+ */
+export async function fetchReferenceByDoi(doi, fetchFunction = fetch) {
+    const cleanDoi = doi.trim();
+
+    if (!/^10\.\d{4,9}\/\S+$/i.test(cleanDoi)) {
+        throw new Error("Virheellinen DOI-tunniste.");
+    }
+
+    const url = `https://api.crossref.org/works/${encodeURIComponent(cleanDoi)}`;
+
+    const response = await fetchFunction(url);
+
+    if (!response.ok) {
+        throw new Error("Julkaisun tietoja ei löytynyt DOI-tunnisteella.");
+    }
+
+    const data = await response.json();
+    const work = data.message;
+
+    const title = work.title?.[0];
+
+    const author = work.author
+        ?.map((person) => {
+            if (person.family && person.given) {
+                return `${person.family}, ${person.given}`;
+            }
+
+            return person.family || person.given || person.name;
+        })
+        .filter(Boolean)
+        .join("; ");
+
+    const dateFields = [
+        "published-print",
+        "published-online",
+        "issued",
+        "published"
+    ];
+
+    let year = null;
+
+    for (const field of dateFields) {
+        const dateParts = work[field]?.["date-parts"]?.[0];
+
+        if (dateParts?.[0]) {
+            year = dateParts[0];
+            break;
+        }
+    }
+
+    if (!author || !title || !year) {
+        throw new Error("Julkaisun tiedoista puuttuu tarvittavia tietoja.");
+    }
+
+    return {
+        author,
+        title,
+        year: String(year)
+    };
+}

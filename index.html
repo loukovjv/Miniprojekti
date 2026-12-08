@@ -54,7 +54,37 @@
 
         <p id="message" role="status" aria-live="polite"></p>
       </section>
+      <section id="acm-link-section">
+        <h2>Lisää viite ACM-linkillä</h2>
 
+        <form id="acm-link-form">
+          <label for="acm-url">ACM Digital Library -linkki</label>
+          <input
+            type="url"
+            id="acm-url"
+            placeholder="https://dl.acm.org/doi/..."
+            required
+          />
+
+          <button type="submit">Hae viite</button>
+        </form>
+
+        <h2>Lisää viite DOI-tunnisteella</h2>
+
+        <form id="doi-form">
+          <label for="doi-input">DOI-tunniste</label>
+          <input
+            type="text"
+            id="doi-input"
+            placeholder="10.1145/2380552.2380613"
+            required
+          />
+
+          <button type="submit">Hae viite</button>
+        </form>
+
+        <p id="acm-message" aria-live="polite"></p>
+      </section>
       <section id="reference-list-section" aria-labelledby="reference-list-heading">
         <h1 id="reference-list-heading">Tallennetut viitteet</h1>
         <div id="buttons">

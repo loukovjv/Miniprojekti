@@ -10,7 +10,9 @@ import {
     updateReference,
     formatReference,
     createBibtex,
-    filterReferences
+    filterReferences,
+    extractAcmDoi,
+    fetchReferenceByDoi
 } from "../referenceLogic.js";
 
 test("Valid reference is accepted", () => {
@@ -429,4 +431,99 @@ test("Reference filtering is case-insensitive", () => {
 
     assert.equal(result.length, 1);
     assert.equal(result[0].author, "Matti Meikäläinen");
+});
+
+
+test("DOI is extracted from a valid ACM URL", () => {
+    assert.equal(
+        extractAcmDoi(
+            "https://dl.acm.org/doi/10.1145/3806096.3844859"
+        ),
+        "10.1145/3806096.3844859"
+    );
+});
+
+test("Non-ACM URL is rejected", () => {
+    assert.equal(
+        extractAcmDoi("https://www.google.com"),
+        null
+    );
+});
+
+test("Invalid URL is rejected", () => {
+    assert.equal(
+        extractAcmDoi("not-a-valid-url"),
+        null
+    );
+});
+
+test("ACM URL without DOI is rejected", () => {
+    assert.equal(
+        extractAcmDoi("https://dl.acm.org/action/showPublications"),
+        null
+    );
+});
+
+
+test("DOI metadata is converted into a reference", async () => {
+    const fakeFetch = async () => ({
+        ok: true,
+        json: async () => ({
+            message: {
+                title: ["Example publication"],
+                author: [
+                    { given: "Ada", family: "Lovelace" },
+                    { given: "Alan", family: "Turing" }
+                ],
+                "published-print": {
+                    "date-parts": [[2013, 1, 1]]
+                }
+            }
+        })
+    });
+
+    const result = await fetchReferenceByDoi(
+        "10.1145/2380552.2380613",
+        fakeFetch
+    );
+
+    assert.deepEqual(result, {
+        author: "Lovelace, Ada; Turing, Alan",
+        title: "Example publication",
+        year: "2013"
+    });
+});
+
+test("Invalid DOI is rejected", async () => {
+    await assert.rejects(
+        fetchReferenceByDoi("not-a-doi"),
+        /Virheellinen DOI/
+    );
+});
+
+test("Missing publication is rejected", async () => {
+    const fakeFetch = async () => ({
+        ok: false
+    });
+
+    await assert.rejects(
+        fetchReferenceByDoi("10.1145/2380552.2380613", fakeFetch),
+        /tietoja ei löytynyt/
+    );
+});
+
+test("Publication with missing metadata is rejected", async () => {
+    const fakeFetch = async () => ({
+        ok: true,
+        json: async () => ({
+            message: {
+                title: ["Example publication"]
+            }
+        })
+    });
+
+    await assert.rejects(
+        fetchReferenceByDoi("10.1145/2380552.2380613", fakeFetch),
+        /puuttuu tarvittavia tietoja/
+    );
 });

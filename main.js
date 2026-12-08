@@ -3,7 +3,9 @@ import {
     ensureReferenceIds,
     updateReference,
     createBibtex,
-    filterReferences
+    filterReferences,
+    extractAcmDoi,
+    fetchReferenceByDoi
 } from "./referenceLogic.js";
 
 const editor = document.querySelector("#reference-editor");
@@ -19,6 +21,11 @@ const emptyMessage = document.querySelector("#empty-reference-message");
 const editButton = document.querySelector("#edit");
 const exportButton = document.querySelector("#export-bibtex");
 const filterButton = document.querySelector("#filter");
+const acmForm = document.querySelector("#acm-link-form");
+const acmUrlInput = document.querySelector("#acm-url");
+const acmMessage = document.querySelector("#acm-message");
+const doiForm = document.querySelector("#doi-form");
+const doiInput = document.querySelector("#doi-input");
 
 let editModeOn = false;
 let editingReferenceId = null;
@@ -300,4 +307,70 @@ exportButton.addEventListener("click", () => {
     URL.revokeObjectURL(url);
 
     message.textContent = "BibTeX-tiedosto ladattu onnistuneesti!";
+});
+
+
+/**
+ * Fetches publication information and saves it as a reference.
+ *
+ * @param {string} doi
+ * @returns {Promise<void>}
+ */
+async function addReferenceFromDoi(doi) {
+    acmMessage.textContent = "Haetaan julkaisun tietoja...";
+
+    try {
+        const reference = await fetchReferenceByDoi(doi);
+
+        const saved = addReference(references, reference);
+
+        if (!saved) {
+            acmMessage.textContent =
+                "Viite on jo tallennettu tai sen tiedot eivät ole kelvolliset.";
+            return;
+        }
+
+        localStorage.setItem("references", JSON.stringify(references));
+
+        if (editModeOn) {
+            renderReferencesEditMode();
+        } else {
+            renderReferences();
+        }
+
+        acmMessage.textContent =
+            `Viite tallennettu: ${reference.author} (${reference.year}). ${reference.title}`;
+
+    } catch (error) {
+        acmMessage.textContent =
+            error.message || "Julkaisun tietojen hakeminen epäonnistui.";
+    }
+}
+
+/**
+ * Handles ACM link submission.
+ */
+acmForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const doi = extractAcmDoi(acmUrlInput.value.trim());
+
+    if (!doi) {
+        acmMessage.textContent =
+            "Virheellinen linkki. Anna kelvollinen ACM Digital Library -linkki.";
+        return;
+    }
+
+    await addReferenceFromDoi(doi);
+});
+
+/**
+ * Handles direct DOI submission.
+ */
+doiForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const doi = doiInput.value.trim();
+
+    await addReferenceFromDoi(doi);
 });
