@@ -30,6 +30,7 @@ const doiInput = document.querySelector("#doi-input");
 let editModeOn = false;
 let editingReferenceId = null;
 let filterModeOn = false;
+let saveFeedbackTimeout;
 
 /** @type {Reference[]} */
 let references = [];
@@ -52,7 +53,7 @@ if (ensureReferenceIds(references)) {
  *
  * @returns {void}
  */
-function renderReferences(referencesToRender = references) {
+function renderReferences(referencesToRender = references, newReferenceId = null) {
     referenceList.replaceChildren();
     editButton.textContent = "Muokkaustila";
 
@@ -68,6 +69,7 @@ function renderReferences(referencesToRender = references) {
         const titleText = document.createElement("em");
         titleText.textContent = reference.title;
 
+        item.classList.toggle("new-reference", reference.id === newReferenceId);
         item.append(authorText, titleText, ".");
         referenceList.append(item);
     }
@@ -87,7 +89,7 @@ function renderReferences(referencesToRender = references) {
  *
  * @returns {void}
  */
-function renderReferencesEditMode() {
+function renderReferencesEditMode(newReferenceId = null) {
     referenceList.replaceChildren();
     editButton.textContent = "Pois muokkaustilasta";
 
@@ -98,6 +100,7 @@ function renderReferencesEditMode() {
     for (const reference of sortedReferences) {
         const item = document.createElement("li");
         item.className = "rivi";
+        item.classList.toggle("new-reference", reference.id === newReferenceId);
 
         const link = document.createElement("a");
         link.href = "#";
@@ -238,15 +241,22 @@ form.addEventListener("submit", (event) => {
     }
 
     localStorage.setItem("references", JSON.stringify(references));
+    const newReferenceId = isEditing ? null : references.at(-1).id;
     if (editModeOn) {
-        renderReferencesEditMode();
+        renderReferencesEditMode(newReferenceId);
     } else {
-        renderReferences();
+        renderReferences(references, newReferenceId);
     }
 
-    message.textContent = isEditing
-        ? "Viite päivitetty onnistuneesti!"
-        : "Viite tallennettu onnistuneesti!";
+    const saveMessage = isEditing ? "Viite päivitetty" : "Viite tallennettu";
+    message.textContent = saveMessage;
+    clearTimeout(saveFeedbackTimeout);
+    saveFeedbackTimeout = setTimeout(() => {
+        if (message.textContent === saveMessage) {
+            message.textContent = "";
+        }
+        referenceList.querySelector(".new-reference")?.classList.remove("new-reference");
+    }, 3000);
     setFormMode(false);
 });
 

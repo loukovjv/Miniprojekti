@@ -171,6 +171,11 @@ main {
   text-indent: -1.5rem;
 }
 
+#reference-list .new-reference {
+  background-color: #dbeafe;
+  box-shadow: -1.5rem 0 #dbeafe;
+}
+
 #empty-reference-message {
   margin: 0;
   color: var(--text-muted);
