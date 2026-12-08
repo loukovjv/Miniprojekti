@@ -27,7 +27,8 @@ body {
   background-color: var(--bg-page);
 }
 
-main {
+main,
+.layout {
   max-width: 1200px;
   margin: 0 auto;
   display: grid;
@@ -36,8 +37,24 @@ main {
   align-items: start;
 }
 
-#reference-editor {
+.left-column {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  align-self: start;
+}
+
+a,
+a:visited {
+  text-decoration: none;
+  color: inherit;
+}
+
+#reference-editor,
+#reference-list-section,
+#acm-link-section {
   width: 100%;
+  min-width: 0;
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius);
@@ -45,11 +62,22 @@ main {
   box-shadow: 0 12px 28px -18px rgba(15, 23, 42, 0.25);
 }
 
-#reference-editor h1 {
+#reference-editor h1,
+#reference-list-section h1 {
   margin: 0 0 1.25rem;
   font-size: 1.5rem;
   line-height: 1.25;
   font-weight: 700;
+}
+
+#acm-link-section h2 {
+  margin: 0 0 1rem;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+#acm-link-section h2 + form {
+  margin-bottom: 1.5rem;
 }
 
 #reference-form p {
@@ -59,13 +87,23 @@ main {
   gap: 0.35rem;
 }
 
-#reference-form label {
-  font-size: 0.925rem;
-  font-weight: 600;
-  color: var(--text-main);
+#acm-link-form,
+#doi-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
 }
 
-#reference-form input {
+#reference-form label,
+#acm-link-form label,
+#doi-form label {
+  flex: 1 1 100%;
+}
+
+#reference-form input,
+#acm-link-form input,
+#doi-form input {
   width: 100%;
   padding: 0.6rem 0.75rem;
   font-family: inherit;
@@ -77,39 +115,69 @@ main {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-#reference-form input:hover {
-  border-color: #94a3b8;
-}
-
-#reference-form input:focus-visible {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+#acm-link-form input,
+#doi-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
 }
 
 #reference-form input[type="number"] {
   max-width: 180px;
 }
 
-#reference-form button {
-  margin-top: 0.5rem;
-  margin-right: 0.6rem;
-  padding: 0.6rem 1.15rem;
+#reference-form input:hover,
+#acm-link-form input:hover,
+#doi-form input:hover {
+  border-color: #94a3b8;
+}
+
+#reference-form input:focus-visible,
+#acm-link-form input:focus-visible,
+#doi-form input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+}
+
+#reference-form button,
+#acm-link-form button[type="submit"],
+#doi-form button[type="submit"] {
   font-family: inherit;
-  font-size: 0.95rem;
   font-weight: 600;
   border-radius: 6px;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-#reference-form button[type="submit"] {
+#reference-form button {
+  margin-top: 0.5rem;
+  margin-right: 0.6rem;
+  padding: 0.6rem 1.15rem;
+  font-size: 0.95rem;
+}
+
+#reference-form button[type="submit"],
+#acm-link-form button[type="submit"],
+#doi-form button[type="submit"] {
   color: #ffffff;
   background-color: var(--accent);
   border: 1px solid var(--accent);
 }
 
-#reference-form button[type="submit"]:hover {
+#acm-link-form button[type="submit"],
+#doi-form button[type="submit"] {
+  flex: 0 0 auto;
+  margin-top: 0;
+  padding: 0.5rem 1rem;
+  font-size: 1rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+#reference-form button[type="submit"]:hover,
+#acm-link-form button[type="submit"]:hover,
+#doi-form button[type="submit"]:hover {
   background-color: var(--accent-hover);
   border-color: var(--accent-hover);
 }
@@ -126,54 +194,44 @@ main {
   border-color: #94a3b8;
 }
 
-#reference-form button:focus-visible {
+#reference-form button:focus-visible,
+#acm-link-form button:focus-visible,
+#doi-form button:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
 }
 
-#message {
+#message,
+#acm-message {
   margin: 1rem 0 0;
-  font-size: 0.925rem;
+  font-size: 1rem;
   font-weight: 500;
 }
 
-#message:not(:empty) {
+#message:not(:empty),
+#acm-message:not(:empty) {
   padding: 0.65rem 0.85rem;
   border-radius: 6px;
   background-color: var(--success-bg);
   color: var(--success-text);
 }
 
-#reference-list-section {
-  width: 100%;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius);
-  padding: 1.75rem;
-  box-shadow: 0 12px 28px -18px rgba(15, 23, 42, 0.25);
+#reference-editor.edit-mode {
+  background-color: #fef9c3;
+  border-color: #eab308;
 }
 
-#reference-list-section h1 {
-  margin: 0 0 1.25rem;
-  font-size: 1.5rem;
-  line-height: 1.25;
+#reference-editor.filter-mode {
+  background-color: #eff6ff;
+  border-color: #3b82f6;
 }
 
-#reference-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-#reference-list li {
-  margin-bottom: 0.75rem;
-  margin-left: 1.5rem;
-  text-indent: -1.5rem;
-}
-
-#reference-list .new-reference {
-  background-color: #dbeafe;
-  box-shadow: -1.5rem 0 #dbeafe;
+#buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 1rem;
 }
 
 #empty-reference-message {
@@ -181,53 +239,102 @@ main {
   color: var(--text-muted);
 }
 
-#edit,
-#delete,
-#export-bibtex,
-#filter {
-  display: inline-flex;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem;
-  margin-bottom: 1em;
-  font: 600 0.9rem/1 inherit;
-  color: #fff;
-  border: none;
+#reference-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+#reference-list li {
+  padding: 0.75rem 1rem;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 0.5rem;
-  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
-  cursor: pointer;
-  transition: background 0.15s ease, transform 0.15s ease;
 }
 
-#edit {
-  background-color: #2563eb;
-}
-
-#delete {
-  background-color: crimson;
-}
-
-#export-bibtex {
-  background-color: darkgray;
-}
-
-#filter {
-  background-color: #2563eb;
-  white-space: nowrap;
+#reference-list .new-reference {
+  background-color: #dbeafe;
+  box-shadow: -1.5rem 0 #dbeafe;
 }
 
 .rivi {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.75rem;
 }
 
-#edit:hover {
-  background: #1d4ed8;
+.rivi > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#reference-list li.rivi {
+  background-color: #fefce8;
+  border-color: #eab308;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+#reference-list li.rivi:hover {
+  background-color: #fef08a;
+  border-color: #ca8a04;
   transform: translateY(-1px);
 }
 
-#delete:hover {
-  background-color: #b21836;
+#reference-list li.rivi a {
+  display: block;
+  cursor: pointer;
+}
+
+#reference-list li.rivi a::after {
+  content: " — Muokkaa";
+  display: inline-block;
+  margin-left: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #854d0e;
+}
+
+#reference-list li.rivi a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 0.25rem;
+}
+
+#edit,
+#export-bibtex,
+#filter {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex: 1 1 auto;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  font: 600 0.85rem/1 inherit;
+  white-space: nowrap;
+  color: #ffffff;
+  border: none;
+  border-radius: 0.5rem;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+#edit,
+#filter {
+  background-color: var(--accent);
+}
+
+#export-bibtex {
+  background-color: darkgray;
+}
+
+#edit:hover,
+#filter:hover {
+  background-color: var(--accent-hover);
   transform: translateY(-1px);
 }
 
@@ -236,11 +343,26 @@ main {
   transform: translateY(-1px);
 }
 
-#filter:hover {
-  background: #1d4ed8;
-  transform: translateY(-1px);
+.rivi #delete,
+.rivi button[id^="delete"] {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 0.35rem 0.65rem;
+  font: 600 0.8rem/1 inherit;
+  white-space: nowrap;
+  color: #ffffff;
+  background-color: crimson;
+  border: none;
+  border-radius: 0.4rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
 }
 
+.rivi #delete:hover,
+.rivi button[id^="delete"]:hover {
+  background-color: #b21836;
+  transform: translateY(-1px);
+}
 
 #edit:active,
 #delete:active,
@@ -257,24 +379,20 @@ main {
   outline-offset: 2px;
 }
 
-a, a:visited {
-  text-decoration: none;
-  color: black;
-}
-
-#buttons {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+#edit:disabled,
+#filter:disabled,
+#edit:disabled:hover,
+#filter:disabled:hover {
+  background-color: #cbd5e1;
+  color: #64748b;
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
 }
 
 @media (max-width: 768px) {
-  main {
-    grid-template-columns: 1fr;
-  }
-
-  #reference-editor {
-    width: 100%;
-    padding: 1.25rem;
+  main,
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

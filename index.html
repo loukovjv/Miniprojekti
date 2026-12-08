@@ -9,87 +9,91 @@
   </head>
 
   <body>
-    <main>
-      <section id="reference-editor">
-        <h1>Lisää viite</h1>
+    <main class="layout">
+      <div class="left-column">
+        <section id="reference-editor">
+          <h1>Lisää viite</h1>
 
-        <form id="reference-form" aria-label="Lisää viite">
-          <p>
-            <label for="author">Tekijä</label>
+          <form id="reference-form" aria-label="Lisää viite">
+            <p>
+              <label for="author">Tekijä</label>
+              <input
+                id="author"
+                name="author"
+                type="text"
+                required
+              />
+            </p>
+
+            <p>
+              <label for="title">Otsikko</label>
+              <input
+                id="title"
+                name="title"
+                type="text"
+                required
+              />
+            </p>
+
+            <p>
+              <label for="year">Julkaisuvuosi</label>
+              <input
+                id="year"
+                name="year"
+                type="number"
+                min="1"
+                value="2000"
+                max="9999"
+                step="1"
+                required
+              />
+            </p>
+
+            <button type="submit">Tallenna viite</button>
+            <button type="reset">Tyhjennä</button>
+          </form>
+
+          <p id="message" role="status" aria-live="polite"></p>
+        </section>
+
+        <section id="acm-link-section">
+          <h2>Lisää viite ACM-linkillä</h2>
+
+          <form id="acm-link-form">
+            <label for="acm-url">ACM Digital Library -linkki</label>
             <input
-              id="author"
-              name="author"
+              type="url"
+              id="acm-url"
+              placeholder="https://dl.acm.org/doi/..."
+              required
+            />
+
+            <button type="submit">Hae viite</button>
+          </form>
+
+          <h2>Lisää viite DOI-tunnisteella</h2>
+
+          <form id="doi-form">
+            <label for="doi-input">DOI-tunniste</label>
+            <input
               type="text"
+              id="doi-input"
+              placeholder="10.1145/2380552.2380613"
               required
             />
-          </p>
 
-          <p>
-            <label for="title">Otsikko</label>
-            <input
-              id="title"
-              name="title"
-              type="text"
-              required
-            />
-          </p>
+            <button type="submit">Hae viite</button>
+          </form>
 
-          <p>
-            <label for="year">Julkaisuvuosi</label>
-            <input
-              id="year"
-              name="year"
-              type="number"
-              min="1"
-              value="2000"
-              max="9999"
-              step="1"
-              required
-            />
-          </p>
+          <p id="acm-message" aria-live="polite"></p>
+        </section>
+      </div>
 
-          <button type="submit">Tallenna viite</button>
-          <button type="reset">Tyhjennä</button>
-        </form>
-
-        <p id="message" role="status" aria-live="polite"></p>
-      </section>
-      <section id="acm-link-section">
-        <h2>Lisää viite ACM-linkillä</h2>
-
-        <form id="acm-link-form">
-          <label for="acm-url">ACM Digital Library -linkki</label>
-          <input
-            type="url"
-            id="acm-url"
-            placeholder="https://dl.acm.org/doi/..."
-            required
-          />
-
-          <button type="submit">Hae viite</button>
-        </form>
-
-        <h2>Lisää viite DOI-tunnisteella</h2>
-
-        <form id="doi-form">
-          <label for="doi-input">DOI-tunniste</label>
-          <input
-            type="text"
-            id="doi-input"
-            placeholder="10.1145/2380552.2380613"
-            required
-          />
-
-          <button type="submit">Hae viite</button>
-        </form>
-
-        <p id="acm-message" aria-live="polite"></p>
-      </section>
       <section id="reference-list-section" aria-labelledby="reference-list-heading">
         <h1 id="reference-list-heading">Tallennetut viitteet</h1>
         <div id="buttons">
-           <button id="edit">Muokkaustila</button>
-           <button id="filter">Suodata viitteitä</button>
+          <button id="edit">Muokkaustila</button>
+          <button id="filter">Suodata viitteitä</button>
           <button id="export-bibtex" type="button">Export</button>
         </div>
         <p id="empty-reference-message">Tallennettuja viitteitä ei ole.</p>

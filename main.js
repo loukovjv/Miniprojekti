@@ -49,13 +49,30 @@ if (ensureReferenceIds(references)) {
 }
 
 /**
+ * Updates button labels and disabled states so only one mode is active at a time.
+ *
+ * @returns {void}
+ */
+function syncModeButtons() {
+    editButton.textContent = editModeOn
+        ? "Pois muokkaustilasta"
+        : "Muokkaa viitteitä";
+    filterButton.textContent = filterModeOn
+        ? "Pois suodatustilasta"
+        : "Suodata viitteitä";
+
+    editButton.disabled = filterModeOn;
+    filterButton.disabled = editModeOn;
+}
+
+/**
  * Renders all saved references as a sorted APA 7 reference list.
  *
  * @returns {void}
  */
 function renderReferences(referencesToRender = references, newReferenceId = null) {
     referenceList.replaceChildren();
-    editButton.textContent = "Muokkaustila";
+    syncModeButtons();
 
     const sortedReferences = [...referencesToRender].sort((first, second) =>
         first.author.localeCompare(second.author, "fi")
@@ -77,12 +94,11 @@ function renderReferences(referencesToRender = references, newReferenceId = null
     emptyMessage.hidden = sortedReferences.length !== 0;
 
     if (sortedReferences.length === 0) {
-    emptyMessage.textContent = references.length === 0
-        ? "Tallennettuja viitteitä ei ole."
-        : "Hakuehdoilla ei löytynyt viitteitä.";
+        emptyMessage.textContent = references.length === 0
+            ? "Tallennettuja viitteitä ei ole."
+            : "Hakuehdoilla ei löytynyt viitteitä.";
     }
 }
-
 
 /**
  * Renders all saved references as a sorted APA 7 reference list as clickable links.
@@ -91,7 +107,7 @@ function renderReferences(referencesToRender = references, newReferenceId = null
  */
 function renderReferencesEditMode(newReferenceId = null) {
     referenceList.replaceChildren();
-    editButton.textContent = "Pois muokkaustilasta";
+    syncModeButtons();
 
     const sortedReferences = [...references].sort((first, second) =>
         first.author.localeCompare(second.author, "fi")
@@ -147,7 +163,14 @@ function renderReferencesEditMode(newReferenceId = null) {
  * @param {Reference | null} [reference]
  * @returns {void}
  */
-function setFormMode(isEditing, reference = null) {
+function setFormMode(isEditing, reference = null, shouldResetForm = false) {
+    author.required = true;
+    title.required = true;
+    year.required = true;
+
+    editor.classList.toggle("edit-mode", Boolean(isEditing));
+    editor.classList.toggle("filter-mode", false);
+
     if (isEditing && reference) {
         author.value = reference.author;
         title.value = reference.title;
@@ -161,11 +184,15 @@ function setFormMode(isEditing, reference = null) {
     editingReferenceId = null;
     formHeader.textContent = "Uusi viite";
     submitButton.textContent = "Tallenna viite";
-    form.reset();
-}
 
-renderReferences();
-setFormMode(false);
+    if (shouldResetForm) {
+        form.reset();
+    } else {
+        author.value = "";
+        title.value = "";
+        year.value = "2000";
+    }
+}
 
 /**
  * Updates the reference form state for filtering references.
@@ -175,23 +202,60 @@ setFormMode(false);
  */
 function setFilterMode(isFiltering) {
     filterModeOn = isFiltering;
-    filterButton.textContent = isFiltering
-        ? "Poistu suodatustilasta"
-        : "Suodata viitteitä";
     author.required = !isFiltering;
     title.required = !isFiltering;
     year.required = !isFiltering;
+    syncModeButtons();
+
+    editor.classList.toggle("filter-mode", Boolean(isFiltering));
+    editor.classList.toggle("edit-mode", false);
 
     if (isFiltering) {
-        form.reset();
+        author.value = "";
+        title.value = "";
         year.value = "";
         formHeader.textContent = "Suodata viitteitä";
         submitButton.textContent = "Suodata";
         return;
     }
 
-    setFormMode(false);
+    setFormMode(false, null, false);
 }
+
+/**
+ * Resets back to normal "Uusi viite" mode from any active mode.
+ *
+ * @returns {void}
+ */
+function exitToNewReferenceMode() {
+    const wasFiltering = filterModeOn;
+    editModeOn = false;
+    filterModeOn = false;
+    editingReferenceId = null;
+    editor.classList.remove("edit-mode", "filter-mode");
+    setFormMode(false, null, false);
+
+    if (wasFiltering) {
+        renderReferences();
+    } else {
+        syncModeButtons();
+    }
+}
+
+form.addEventListener("reset", () => {
+    queueMicrotask(() => {
+        editModeOn = false;
+        filterModeOn = false;
+        editingReferenceId = null;
+        setFormMode(false, null, false);
+        syncModeButtons();
+        renderReferences();
+        author.focus();
+    });
+});
+
+renderReferences();
+setFormMode(false);
 
 /** Focuses the author field when the editor opens. */
 editor.addEventListener("toggle", () => {
@@ -200,12 +264,12 @@ editor.addEventListener("toggle", () => {
     }
 });
 
-/** Focuses the author field after the form is reset. */
+/** Returns to new-reference mode whenever the reset button is clicked. */
 form.addEventListener("reset", () => {
-    editingReferenceId = null;
-    formHeader.textContent = "Uusi viite";
-    submitButton.textContent = "Tallenna viite";
-    author.focus();
+    queueMicrotask(() => {
+        exitToNewReferenceMode();
+        author.focus();
+    });
 });
 
 form.addEventListener("submit", (event) => {
@@ -262,34 +326,39 @@ form.addEventListener("submit", (event) => {
 
 editButton.addEventListener("click", (event) => {
     event.preventDefault();
+    if (filterModeOn) {
+        return;
+    }
 
     if (!editModeOn) {
-        filterModeOn = false;
+        editModeOn = true;
         author.required = true;
         title.required = true;
         year.required = true;
-
-        editModeOn = true;
-        renderReferencesEditMode();
         formHeader.textContent = "Muokkaa viitettä";
         submitButton.textContent = "Tallenna muutokset";
+        editor.classList.add("edit-mode");
+        editor.classList.remove("filter-mode");
+        renderReferencesEditMode();
         return;
     }
 
     editModeOn = false;
+    editor.classList.remove("edit-mode");
+    setFormMode(false, null, false);
     renderReferences();
-    setFormMode(false);
 });
 
 filterButton.addEventListener("click", () => {
+    if (editModeOn) {
+        return;
+    }
+
     if (!filterModeOn) {
-        filterModeOn = true;
-        editModeOn = false;
         setFilterMode(true);
         return;
     }
 
-    filterModeOn = false;
     setFilterMode(false);
     renderReferences();
 });
@@ -318,7 +387,6 @@ exportButton.addEventListener("click", () => {
 
     message.textContent = "BibTeX-tiedosto ladattu onnistuneesti!";
 });
-
 
 /**
  * Fetches publication information and saves it as a reference.
@@ -350,10 +418,12 @@ async function addReferenceFromDoi(doi) {
 
         acmMessage.textContent =
             `Viite tallennettu: ${reference.author} (${reference.year}). ${reference.title}`;
-
     } catch (error) {
         acmMessage.textContent =
             error.message || "Julkaisun tietojen hakeminen epäonnistui.";
+    } finally {
+        acmUrlInput.value = "";
+        doiInput.value = "";
     }
 }
 
