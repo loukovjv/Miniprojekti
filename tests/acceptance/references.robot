@@ -34,6 +34,24 @@ Puuttuva tekijä estää tallentamisen
     Get Element Count    css=#reference-list li    ==    0
     Get Element Count    css=#author:invalid    ==    1
 
+Suodatus näyttää vain osumat ja palauttaa koko listan poistuttaessa
+    Fill Reference    Aino Esimerkki    Ohjelmistotuotannon perusteet    2024
+    Click    css=#reference-form button[type="submit"]
+    Fill Reference    Aino Esimerkki    Ohjelmistotuotannon jatkokurssi    2023
+    Click    css=#reference-form button[type="submit"]
+    Click    css=#filter
+    Fill Reference    aino    perusteet    2024
+    Click    css=#reference-form button[type="submit"]
+    Get Text    css=#filter-result    ==    1 / 2 viitettä
+    Get Text    css=#reference-list li    ==    Aino Esimerkki. (2024). Ohjelmistotuotannon perusteet.
+    Fill Text    css=#year    2022
+    Click    css=#reference-form button[type="submit"]
+    Get Text    css=#filter-result    ==    0 / 2 viitettä
+    Get Element Count    css=#reference-list li    ==    0
+    Click    css=#filter
+    Get Element Count    css=#reference-list li    ==    2
+    Get Property    css=#filter-result    hidden    ==    ${True}
+
 *** Keywords ***
 Open Reference App
     New Context

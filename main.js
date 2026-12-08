@@ -17,6 +17,7 @@ const formHeader = document.querySelector("#reference-editor > h1");
 const submitButton = document.querySelector("#reference-form > button");
 const message = document.querySelector("#message");
 const referenceList = document.querySelector("#reference-list");
+const filterResult = document.querySelector("#filter-result");
 const emptyMessage = document.querySelector("#empty-reference-message");
 const editButton = document.querySelector("#edit");
 const exportButton = document.querySelector("#export-bibtex");
@@ -30,6 +31,7 @@ const doiInput = document.querySelector("#doi-input");
 let editModeOn = false;
 let editingReferenceId = null;
 let filterModeOn = false;
+let appliedFilter = null;
 let saveFeedbackTimeout;
 
 /** @type {Reference[]} */
@@ -74,7 +76,15 @@ function renderReferences(referencesToRender = references, newReferenceId = null
     referenceList.replaceChildren();
     syncModeButtons();
 
-    const sortedReferences = [...referencesToRender].sort((first, second) =>
+    const visibleReferences = appliedFilter
+        ? filterReferences(referencesToRender, appliedFilter.author, appliedFilter.title, appliedFilter.year)
+        : referencesToRender;
+    filterResult.textContent = appliedFilter
+        ? `${visibleReferences.length} / ${references.length} viitettä`
+        : "";
+    filterResult.hidden = !appliedFilter;
+
+    const sortedReferences = [...visibleReferences].sort((first, second) =>
         first.author.localeCompare(second.author, "fi")
     );
 
@@ -219,7 +229,7 @@ function setFilterMode(isFiltering) {
         return;
     }
 
-    setFormMode(false, null, false);
+    exitToNewReferenceMode();
 }
 
 /**
@@ -228,31 +238,12 @@ function setFilterMode(isFiltering) {
  * @returns {void}
  */
 function exitToNewReferenceMode() {
-    const wasFiltering = filterModeOn;
     editModeOn = false;
     filterModeOn = false;
-    editingReferenceId = null;
-    editor.classList.remove("edit-mode", "filter-mode");
+    appliedFilter = null;
     setFormMode(false, null, false);
-
-    if (wasFiltering) {
-        renderReferences();
-    } else {
-        syncModeButtons();
-    }
+    renderReferences();
 }
-
-form.addEventListener("reset", () => {
-    queueMicrotask(() => {
-        editModeOn = false;
-        filterModeOn = false;
-        editingReferenceId = null;
-        setFormMode(false, null, false);
-        syncModeButtons();
-        renderReferences();
-        author.focus();
-    });
-});
 
 renderReferences();
 setFormMode(false);
@@ -275,15 +266,12 @@ form.addEventListener("reset", () => {
 form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (filterModeOn) {
-        const filteredReferences = filterReferences(
-            references,
-            author.value,
-            title.value,
-            year.value
-        );
-
-        renderReferences(filteredReferences);
-        message.textContent = `${filteredReferences.length} viitettä löytyi.`;
+        appliedFilter = {
+            author: author.value,
+            title: title.value,
+            year: year.value
+        };
+        renderReferences();
         return;
     }
 
@@ -360,7 +348,6 @@ filterButton.addEventListener("click", () => {
     }
 
     setFilterMode(false);
-    renderReferences();
 });
 
 exportButton.addEventListener("click", () => {
