@@ -215,22 +215,31 @@ export function createBibtex(references) {
 }
 
 /**
- * Extracts a DOI from an ACM Digital Library URL.
+ * Extracts a DOI from a supported publisher URL.
  *
  * @param {string} url
- * @returns {string | null} DOI if the URL is a valid ACM link, otherwise null.
+ * @returns {string | null} DOI if the URL belongs to a supported publisher and contains a DOI.
  */
-export function extractAcmDoi(url) {
+export function extractPublicationDoi(url) {
     try {
         const parsedUrl = new URL(url);
+        const supportedHosts = [
+            "dl.acm.org",
+            "link.springer.com",
+            "journals.sagepub.com"
+        ];
+        const hostname = parsedUrl.hostname.toLowerCase();
 
-        if (parsedUrl.hostname !== "dl.acm.org") {
+        if (!supportedHosts.some(host =>
+            hostname === host || hostname.endsWith(`.${host}`)
+        )) {
             return null;
         }
 
-        const match = parsedUrl.pathname.match(/^\/doi\/(10\.\d{4,9}\/.+)$/);
+        const pathname = decodeURIComponent(parsedUrl.pathname);
+        const match = pathname.match(/(10\.\d{4,9}\/.+)$/i);
 
-        return match ? decodeURIComponent(match[1]) : null;
+        return match ? match[1].replace(/\/+$/, "") : null;
     } catch {
         return null;
     }

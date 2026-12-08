@@ -4,7 +4,7 @@ import {
     updateReference,
     createBibtex,
     filterReferences,
-    extractAcmDoi,
+    extractPublicationDoi,
     fetchReferenceByDoi
 } from "./referenceLogic.js";
 
@@ -21,9 +21,9 @@ const emptyMessage = document.querySelector("#empty-reference-message");
 const editButton = document.querySelector("#edit");
 const exportButton = document.querySelector("#export-bibtex");
 const filterButton = document.querySelector("#filter");
-const acmForm = document.querySelector("#acm-link-form");
-const acmUrlInput = document.querySelector("#acm-url");
-const acmMessage = document.querySelector("#acm-message");
+const publicationLinkForm = document.querySelector("#publication-link-form");
+const publicationUrlInput = document.querySelector("#publication-url");
+const publicationMessage = document.querySelector("#publication-message");
 const doiForm = document.querySelector("#doi-form");
 const doiInput = document.querySelector("#doi-input");
 
@@ -395,7 +395,7 @@ exportButton.addEventListener("click", () => {
  * @returns {Promise<void>}
  */
 async function addReferenceFromDoi(doi) {
-    acmMessage.textContent = "Haetaan julkaisun tietoja...";
+    publicationMessage.textContent = "Haetaan julkaisun tietoja...";
 
     try {
         const reference = await fetchReferenceByDoi(doi);
@@ -403,7 +403,7 @@ async function addReferenceFromDoi(doi) {
         const saved = addReference(references, reference);
 
         if (!saved) {
-            acmMessage.textContent =
+            publicationMessage.textContent =
                 "Viite on jo tallennettu tai sen tiedot eivät ole kelvolliset.";
             return;
         }
@@ -416,28 +416,28 @@ async function addReferenceFromDoi(doi) {
             renderReferences();
         }
 
-        acmMessage.textContent =
+        publicationMessage.textContent =
             `Viite tallennettu: ${reference.author} (${reference.year}). ${reference.title}`;
     } catch (error) {
-        acmMessage.textContent =
+        publicationMessage.textContent =
             error.message || "Julkaisun tietojen hakeminen epäonnistui.";
     } finally {
-        acmUrlInput.value = "";
+        publicationUrlInput.value = "";
         doiInput.value = "";
     }
 }
 
 /**
- * Handles ACM link submission.
+ * Handles supported publisher link submission.
  */
-acmForm.addEventListener("submit", async (event) => {
+publicationLinkForm.addEventListener("submit", async (event) => {
     event.preventDefault();
 
-    const doi = extractAcmDoi(acmUrlInput.value.trim());
+    const doi = extractPublicationDoi(publicationUrlInput.value.trim());
 
     if (!doi) {
-        acmMessage.textContent =
-            "Virheellinen linkki. Anna kelvollinen ACM Digital Library -linkki.";
+        publicationMessage.textContent =
+            "Virheellinen linkki. Anna ACM-, Springer- tai SAGE-julkaisulinkki, joka sisältää DOI-tunnisteen.";
         return;
     }
 

@@ -11,7 +11,7 @@ import {
     formatReference,
     createBibtex,
     filterReferences,
-    extractAcmDoi,
+    extractPublicationDoi,
     fetchReferenceByDoi
 } from "../referenceLogic.js";
 
@@ -436,30 +436,63 @@ test("Reference filtering is case-insensitive", () => {
 
 test("DOI is extracted from a valid ACM URL", () => {
     assert.equal(
-        extractAcmDoi(
+        extractPublicationDoi(
             "https://dl.acm.org/doi/10.1145/3806096.3844859"
         ),
         "10.1145/3806096.3844859"
     );
 });
 
-test("Non-ACM URL is rejected", () => {
+test("DOI is extracted from Springer article URLs", () => {
     assert.equal(
-        extractAcmDoi("https://www.google.com"),
+        extractPublicationDoi(
+            "https://link.springer.com/article/10.1007/s10664-024-10456-3"
+        ),
+        "10.1007/s10664-024-10456-3"
+    );
+});
+
+test("DOI is extracted from Springer chapter URLs", () => {
+    assert.equal(
+        extractPublicationDoi(
+            "https://link.springer.com/chapter/10.1007/978-3-031-12345-6_4"
+        ),
+        "10.1007/978-3-031-12345-6_4"
+    );
+});
+
+test("DOI is extracted from SAGE full-text and abstract URLs", () => {
+    assert.equal(
+        extractPublicationDoi(
+            "https://journals.sagepub.com/doi/full/10.1177/20563051241234567"
+        ),
+        "10.1177/20563051241234567"
+    );
+    assert.equal(
+        extractPublicationDoi(
+            "https://journals.sagepub.com/doi/abs/10.1177/20563051241234567"
+        ),
+        "10.1177/20563051241234567"
+    );
+});
+
+test("Unsupported publisher URL is rejected", () => {
+    assert.equal(
+        extractPublicationDoi("https://www.google.com/doi/10.1000/example"),
         null
     );
 });
 
 test("Invalid URL is rejected", () => {
     assert.equal(
-        extractAcmDoi("not-a-valid-url"),
+        extractPublicationDoi("not-a-valid-url"),
         null
     );
 });
 
 test("ACM URL without DOI is rejected", () => {
     assert.equal(
-        extractAcmDoi("https://dl.acm.org/action/showPublications"),
+        extractPublicationDoi("https://dl.acm.org/action/showPublications"),
         null
     );
 });

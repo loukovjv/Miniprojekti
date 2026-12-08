@@ -52,7 +52,7 @@ a:visited {
 
 #reference-editor,
 #reference-list-section,
-#acm-link-section {
+#publication-link-section {
   width: 100%;
   min-width: 0;
   background-color: var(--bg-card);
@@ -70,13 +70,13 @@ a:visited {
   font-weight: 700;
 }
 
-#acm-link-section h2 {
+#publication-link-section h2 {
   margin: 0 0 1rem;
   font-size: 1.2rem;
   font-weight: 700;
 }
 
-#acm-link-section h2 + form {
+#publication-link-section h2 + form {
   margin-bottom: 1.5rem;
 }
 
@@ -87,7 +87,7 @@ a:visited {
   gap: 0.35rem;
 }
 
-#acm-link-form,
+#publication-link-form,
 #doi-form {
   display: flex;
   flex-wrap: wrap;
@@ -96,13 +96,13 @@ a:visited {
 }
 
 #reference-form label,
-#acm-link-form label,
+#publication-link-form label,
 #doi-form label {
   flex: 1 1 100%;
 }
 
 #reference-form input,
-#acm-link-form input,
+#publication-link-form input,
 #doi-form input {
   width: 100%;
   padding: 0.6rem 0.75rem;
@@ -115,7 +115,7 @@ a:visited {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-#acm-link-form input,
+#publication-link-form input,
 #doi-form input {
   flex: 1 1 auto;
   min-width: 0;
@@ -127,13 +127,13 @@ a:visited {
 }
 
 #reference-form input:hover,
-#acm-link-form input:hover,
+#publication-link-form input:hover,
 #doi-form input:hover {
   border-color: #94a3b8;
 }
 
 #reference-form input:focus-visible,
-#acm-link-form input:focus-visible,
+#publication-link-form input:focus-visible,
 #doi-form input:focus-visible {
   outline: none;
   border-color: var(--accent);
@@ -141,7 +141,7 @@ a:visited {
 }
 
 #reference-form button,
-#acm-link-form button[type="submit"],
+#publication-link-form button[type="submit"],
 #doi-form button[type="submit"] {
   font-family: inherit;
   font-weight: 600;
@@ -158,14 +158,14 @@ a:visited {
 }
 
 #reference-form button[type="submit"],
-#acm-link-form button[type="submit"],
+#publication-link-form button[type="submit"],
 #doi-form button[type="submit"] {
   color: #ffffff;
   background-color: var(--accent);
   border: 1px solid var(--accent);
 }
 
-#acm-link-form button[type="submit"],
+#publication-link-form button[type="submit"],
 #doi-form button[type="submit"] {
   flex: 0 0 auto;
   margin-top: 0;
@@ -176,7 +176,7 @@ a:visited {
 }
 
 #reference-form button[type="submit"]:hover,
-#acm-link-form button[type="submit"]:hover,
+#publication-link-form button[type="submit"]:hover,
 #doi-form button[type="submit"]:hover {
   background-color: var(--accent-hover);
   border-color: var(--accent-hover);
@@ -195,21 +195,21 @@ a:visited {
 }
 
 #reference-form button:focus-visible,
-#acm-link-form button:focus-visible,
+#publication-link-form button:focus-visible,
 #doi-form button:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
 }
 
 #message,
-#acm-message {
+#publication-message {
   margin: 1rem 0 0;
   font-size: 1rem;
   font-weight: 500;
 }
 
 #message:not(:empty),
-#acm-message:not(:empty) {
+#publication-message:not(:empty) {
   padding: 0.65rem 0.85rem;
   border-radius: 6px;
   background-color: var(--success-bg);
