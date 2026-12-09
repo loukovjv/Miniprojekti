@@ -372,7 +372,7 @@ export function updateReference(references, id, updatedReference) {
 }
 
 /**
- * Formats a reference in APA 7 style using all available BibTeX fields.
+ * Formats a reference in APA 7 style using its citation-relevant fields.
  *
  * @param {Reference} reference
  * @returns {string} The formatted reference.
@@ -392,7 +392,6 @@ export function formatReference(reference) {
  */
 export function formatReferenceParts(reference) {
     const fields = reference.fields || {};
-    const usedFields = new Set();
     const parts = [];
     const value = (field) => {
         const fallback = field === "author" || field === "title" || field === "year"
@@ -400,7 +399,6 @@ export function formatReferenceParts(reference) {
             : "";
         return String(fields[field] ?? fallback ?? "").trim();
     };
-    const markUsed = (...names) => names.forEach(name => usedFields.add(name));
     const append = (text, italic = false) => {
         if (text) {
             parts.push({ text, italic });
@@ -427,17 +425,12 @@ export function formatReferenceParts(reference) {
     const publisherText = (publisherField, addressField = "address") => {
         const publisher = value(publisherField);
         const address = value(addressField);
-        markUsed(publisherField);
-        if (publisher && address) {
-            markUsed(addressField);
-        }
         return publisher
             ? `${publisher}${address ? ` (${address})` : ""}`
             : "";
     };
     const addContributor = (name, role = "") => {
         const contributor = value(name);
-        markUsed(name);
         if (contributor) {
             appendSentence(`${contributor}${role ? ` (${role})` : ""}`);
         }
@@ -469,7 +462,6 @@ export function formatReferenceParts(reference) {
     const type = reference.type || "misc";
     const isProceedingsPaper = type === "conference" || type === "inproceedings";
 
-    markUsed("year", "month", "title");
     addContributor("author");
     if (!value("author")) {
         const editor = value("editor");
@@ -480,7 +472,6 @@ export function formatReferenceParts(reference) {
     if (type === "article") {
         appendTitle(title, false);
         append(value("journal"), true);
-        markUsed("journal");
         const volume = value("volume");
         const number = value("number");
         if (volume) {
@@ -489,13 +480,9 @@ export function formatReferenceParts(reference) {
         if (number) {
             append(`${volume ? "" : ", "}(${number})`);
         }
-        if (volume || number) {
-            markUsed("volume", "number");
-        }
         const pages = value("pages");
         if (pages) {
             append(`, ${pages.replace(/--?/g, "–")}`);
-            markUsed("pages");
         }
         append(". ");
     } else if (isProceedingsPaper || type === "inbook" || type === "incollection") {
@@ -506,25 +493,20 @@ export function formatReferenceParts(reference) {
             append("In ");
             if (editor) {
                 append(`${editor} (${/(;|\band\b|&)/i.test(editor) ? "Eds." : "Ed."}), `);
-                markUsed("editor");
             }
             append(booktitle, true);
-            markUsed("booktitle");
             const volume = value("volume");
             const number = value("number");
             const series = value("series");
             const containerDetails = [];
             if (volume) {
                 containerDetails.push(`Vol. ${volume}`);
-                markUsed("volume");
             }
             if (number) {
                 containerDetails.push(`No. ${number}`);
-                markUsed("number");
             }
             if (series) {
                 containerDetails.push(series);
-                markUsed("series");
             }
             if (containerDetails.length > 0) {
                 append(` (${containerDetails.join(", ")})`, true);
@@ -534,11 +516,9 @@ export function formatReferenceParts(reference) {
             const pageDetails = [];
             if (chapter) {
                 pageDetails.push(`Chapter ${chapter}`);
-                markUsed("chapter");
             }
             if (pages) {
                 pageDetails.push(`pp. ${pages.replace(/--?/g, "–")}`);
-                markUsed("pages");
             }
             if (pageDetails.length > 0) {
                 append(` (${pageDetails.join(", ")})`);
@@ -555,11 +535,9 @@ export function formatReferenceParts(reference) {
             const details = [];
             if (chapter) {
                 details.push(`Chapter ${chapter}`);
-                markUsed("chapter");
             }
             if (pages) {
                 details.push(`pp. ${pages.replace(/--?/g, "–")}`);
-                markUsed("pages");
             }
             if (details.length > 0) {
                 append(`(${details.join(", ")}). `);
@@ -567,7 +545,6 @@ export function formatReferenceParts(reference) {
         }
         appendSentence(publisherText("publisher"));
         appendSentence(value("organization"));
-        markUsed("organization");
     } else if (type === "book" || type === "booklet" || type === "manual" ||
                type === "proceedings" || type === "phdthesis" ||
                type === "mastersthesis" || type === "techreport" ||
@@ -583,19 +560,15 @@ export function formatReferenceParts(reference) {
             modifiers.push(/\b(ed\.?|edition|painos)\b/i.test(edition)
                 ? edition
                 : `${edition} ed.`);
-            markUsed("edition");
         }
         if (volume) {
             modifiers.push(`Vol. ${volume}`);
-            markUsed("volume");
         }
         if (number) {
             modifiers.push(`No. ${number}`);
-            markUsed("number");
         }
         if (series) {
             modifiers.push(series);
-            markUsed("series");
         }
 
         if (type === "mastersthesis" || type === "phdthesis") {
@@ -606,11 +579,9 @@ export function formatReferenceParts(reference) {
             append(`[${reportType || thesisKind}${value("school")
                 ? `, ${value("school")}`
                 : ""}]. `);
-            markUsed("type", "school");
         } else if (type === "techreport") {
             if (reportType) {
                 modifiers.push(reportType);
-                markUsed("type");
             }
             appendTitle(title, true, modifiers);
             appendSentence(publisherText("institution"));
@@ -624,13 +595,10 @@ export function formatReferenceParts(reference) {
             const address = value("address");
             if (type === "manual" && organization) {
                 appendSentence(address ? `${organization}, ${address}` : organization);
-                markUsed("address");
             } else {
                 appendSentence(organization);
             }
-            markUsed("organization");
             appendSentence(value("howpublished"));
-            markUsed("howpublished");
         }
     } else {
         appendTitle(title, true);
@@ -640,23 +608,22 @@ export function formatReferenceParts(reference) {
         const address = value("address");
         if (address) {
             appendSentence(address);
-            markUsed("address");
         }
     }
 
     const note = value("note");
     if (note) {
         appendSentence(note);
-        markUsed("note");
     }
 
-    const remainingFields = Object.entries(fields)
-        .filter(([name, fieldValue]) =>
-            !usedFields.has(name) && String(fieldValue).trim() !== ""
-        )
-        .map(([name, fieldValue]) => `${name}: ${String(fieldValue).trim()}`);
-    if (remainingFields.length > 0) {
-        appendSentence(`Lisätiedot: ${remainingFields.join("; ")}`);
+    const doi = value("doi")
+        .replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "")
+        .replace(/^doi:\s*/i, "");
+    const locator = doi
+        ? `https://doi.org/${doi}`
+        : value("url");
+    if (locator) {
+        append(locator);
     }
 
     return parts;

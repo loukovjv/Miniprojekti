@@ -205,13 +205,28 @@ test("Article citations include BibTeX metadata with APA punctuation and emphasi
             number: "3",
             pages: "10--20",
             note: "Revised edition",
-            key: "author2024"
+            key: "author2024",
+            doi: "10.1000/example",
+            url: "https://example.test/article"
         }
     };
 
     assert.equal(
         formatReference(article),
-        "A. Author. (2024). Article title. Journal of Examples, 12(3), 10–20. Revised edition. Lisätiedot: key: author2024."
+        "A. Author. (2024). Article title. Journal of Examples, 12(3), 10–20. Revised edition. https://doi.org/10.1000/example"
+    );
+    assert.ok(!formatReference(article).includes("Lisätiedot"));
+    assert.equal(
+        formatReference({
+            type: "misc",
+            fields: {
+                author: "A. Author",
+                title: "Web source",
+                year: "2024",
+                url: "https://example.test/source"
+            }
+        }),
+        "A. Author. (2024). Web source. https://example.test/source"
     );
     assert.deepEqual(
         formatReferenceParts(article)
@@ -238,7 +253,7 @@ test("Book citations include editor, edition, publisher, and remaining BibTeX me
 
     assert.equal(
         formatReference(book),
-        "Ada Editor and Bob Editor (Eds.). (2024). Complete Book (2nd ed., Vol. 4). Example Press (Helsinki). Lisätiedot: key: complete-book."
+        "Ada Editor and Bob Editor (Eds.). (2024). Complete Book (2nd ed., Vol. 4). Example Press (Helsinki)."
     );
     assert.ok(
         formatReferenceParts(book).some(part =>
@@ -247,7 +262,7 @@ test("Book citations include editor, edition, publisher, and remaining BibTeX me
     );
 });
 
-test("Formatted references retain every non-empty field for every BibTeX type", () => {
+test("Formatted references omit details appendices for every BibTeX type", () => {
     for (const [type, schema] of Object.entries(BIBTEX_ENTRY_TYPES)) {
         const names = new Set([
             ...schema.required,
@@ -259,12 +274,9 @@ test("Formatted references retain every non-empty field for every BibTeX type", 
         );
         const citation = formatReference({ type, fields });
 
-        for (const name of names) {
-            assert.ok(
-                citation.includes(`value${name}`),
-                `${type} citation omitted ${name}`
-            );
-        }
+        assert.ok(!citation.includes("Lisätiedot"));
+        assert.ok(!citation.includes("valuekey"));
+        assert.ok(!citation.includes("valuecrossref"));
     }
 });
 
