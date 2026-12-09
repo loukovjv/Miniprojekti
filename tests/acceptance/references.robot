@@ -118,21 +118,21 @@ BibTeX-vienti sisältää yhden tietueen jokaista tallennettua viitettä kohti
     Should Contain    ${export}    Ohjelmistotuotannon perusteet
     Should Contain    ${export}    Tietokantojen perusteet
 
-Suodatus näyttää vain osumat ja palauttaa koko listan poistuttaessa
+Suodatus päivittyy kirjoittaessa ja tyhjentäminen palauttaa koko listan
     Fill Reference    Aino Esimerkki    Ohjelmistotuotannon perusteet    2024
     Click    css=#reference-form button[type="submit"]
     Fill Reference    Aino Esimerkki    Ohjelmistotuotannon jatkokurssi    2023
     Click    css=#reference-form button[type="submit"]
     Click    css=#filter
-    Fill Reference    aino    perusteet    2024
-    Click    css=#reference-form button[type="submit"]
+    Fill Text    css=#filter-author    aino
+    Fill Text    css=#filter-title    perusteet
+    Fill Text    css=#filter-year    2024
     Get Text    css=#filter-result    ==    1 / 2 viitettä
     Get Text    css=#reference-list li    ==    Aino Esimerkki. (2024). Ohjelmistotuotannon perusteet.
-    Fill Text    css=#year    2022
-    Click    css=#reference-form button[type="submit"]
+    Fill Text    css=#filter-year    2022
     Get Text    css=#filter-result    ==    0 / 2 viitettä
     Get Element Count    css=#reference-list li    ==    0
-    Click    css=#filter
+    Click    css=#clear-filter
     Get Element Count    css=#reference-list li    ==    2
     Get Property    css=#filter-result    hidden    ==    ${True}
 
@@ -144,16 +144,15 @@ Suodatus toimii erikseen tekijällä otsikolla ja julkaisuvuodella
     Fill Reference    Alan Turing    Computing Machinery    2024
     Click    css=#reference-form button[type="submit"]
     Click    css=#filter
-    Fill Reference    Grace    ${EMPTY}    ${EMPTY}
-    Click    css=#reference-form button[type="submit"]
+    Fill Text    css=#filter-author    Grace
     Get Element Count    css=#reference-list li    ==    1
     Get Text    css=#reference-list li    ==    Grace Hopper. (2023). Compiler Design.
-    Fill Reference    ${EMPTY}    Algorithms    ${EMPTY}
-    Click    css=#reference-form button[type="submit"]
+    Fill Text    css=#filter-author    ${EMPTY}
+    Fill Text    css=#filter-title    Algorithms
     Get Element Count    css=#reference-list li    ==    1
     Get Text    css=#reference-list li    ==    Ada Lovelace. (2022). Algorithms Handbook.
-    Fill Reference    ${EMPTY}    ${EMPTY}    2024
-    Click    css=#reference-form button[type="submit"]
+    Fill Text    css=#filter-title    ${EMPTY}
+    Fill Text    css=#filter-year    2024
     Get Element Count    css=#reference-list li    ==    1
     Get Text    css=#reference-list li    ==    Alan Turing. (2024). Computing Machinery.
 
