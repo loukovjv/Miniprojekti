@@ -380,6 +380,62 @@ test("BibTeX references can be added and updated without losing their type or fi
     assert.equal(references[0].fields.pages, "1--10");
 });
 
+test("Incomplete BibTeX entries are normalized when checking duplicates", () => {
+    const references = [];
+    const first = {
+        type: "booklet",
+        fields: { title: "Quick Guide", howpublished: "Online" }
+    };
+
+    assert.equal(addReference(references, first), true);
+    assert.equal(addReference(references, {
+        type: "booklet",
+        fields: { howpublished: "online", title: "quick guide" }
+    }), false);
+
+    assert.equal(addReference(references, {
+        type: "booklet",
+        fields: { title: "Different Guide" }
+    }), true);
+    const originalFields = { ...references[1].fields };
+    assert.equal(updateReference(references, references[1].id, first), false);
+    assert.deepEqual(references[1].fields, originalFields);
+    assert.equal(references.length, 2);
+});
+
+test("BibTeX duplicate detection supports legacy references without fields", () => {
+    const references = [{
+        author: "Ada Lovelace",
+        title: "Computing",
+        year: 1843
+    }];
+
+    assert.equal(addReference(references, {
+        type: "article",
+        fields: {
+            author: "ada lovelace",
+            title: "computing",
+            journal: "Notes",
+            year: "1843"
+        }
+    }), false);
+    assert.equal(references.length, 1);
+});
+
+test("In-book citations include chapter and pages when there is no container", () => {
+    assert.equal(formatReference({
+        type: "inbook",
+        fields: {
+            author: "Ada Lovelace",
+            title: "Computing",
+            year: "1843",
+            publisher: "Example Press",
+            chapter: "2",
+            pages: "10--20"
+        }
+    }), "Ada Lovelace. (1843). Computing. (Chapter 2, pp. 10–20). Example Press.");
+});
+
 
 test("Year containing letters is rejected", () => {
     assert.equal(
@@ -775,6 +831,55 @@ test("DOI book chapters retain their container and map to incollection", async (
     assert.equal(result.fields.booktitle, "Collected Works");
     assert.equal(result.fields.editor, "Hopper, Grace");
     assert.equal(result.fields.url, "https://doi.org/10.1000/chapter");
+});
+
+test("DOI dissertations map to thesis types and accept Crossref institution objects", async () => {
+    const cases = [
+        { degree: "Master of Science", type: "mastersthesis" },
+        { degree: "Doctor of Philosophy", type: "phdthesis" }
+    ];
+
+    for (const { degree, type } of cases) {
+        const fakeFetch = async () => ({
+            ok: true,
+            json: async () => ({
+                message: {
+                    type: "dissertation",
+                    title: ["Research title"],
+                    author: [{ given: "Ada", family: "Lovelace" }],
+                    degree,
+                    institution: [{ name: "Example University" }],
+                    issued: { "date-parts": [[2024]] }
+                }
+            })
+        });
+
+        const result = await fetchReferenceByDoi("10.1000/thesis", fakeFetch);
+
+        assert.equal(result.type, type);
+        assert.equal(result.fields.school, "Example University");
+        assert.equal(result.fields.type, degree);
+    }
+});
+
+test("DOI references fall back to misc when mapped metadata is incomplete", async () => {
+    const fakeFetch = async () => ({
+        ok: true,
+        json: async () => ({
+            message: {
+                type: "journal-article",
+                title: ["Incomplete article"],
+                issued: { "date-parts": [[2024]] }
+            }
+        })
+    });
+
+    const result = await fetchReferenceByDoi("10.1000/incomplete", fakeFetch);
+
+    assert.equal(result.type, "misc");
+    assert.equal(result.fields.title, "Incomplete article");
+    assert.equal(result.fields.year, "2024");
+    assert.equal(result.author, "");
 });
 
 test("Invalid DOI is rejected", async () => {
