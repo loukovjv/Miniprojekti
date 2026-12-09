@@ -82,11 +82,16 @@ const BIBTEX_FIELD_LABELS = {
     booktitle: "Kirjan tai kokoelman nimi",
     chapter: "Luku",
     crossref: "Viite toiseen tietueeseen",
+    doi: "DOI",
     edition: "Painos",
     editor: "Toimittaja",
     howpublished: "Julkaisutapa",
     institution: "Organisaatio",
+    isbn: "ISBN",
+    issn: "ISSN",
     journal: "Lehti",
+    keywords: "Avainsanat",
+    language: "Kieli",
     key: "Lajitteluavain",
     month: "Kuukausi",
     note: "Lisätieto",
@@ -98,6 +103,7 @@ const BIBTEX_FIELD_LABELS = {
     series: "Sarja",
     title: "Otsikko",
     type: "Tyyppi",
+    url: "URL",
     volume: "Vuosikerta",
     year: "Julkaisuvuosi"
 };
@@ -783,7 +789,7 @@ export function extractPublicationDoi(url) {
  *
  * @param {string} doi
  * @param {Function} fetchFunction
- * @returns {Promise<{author: string, title: string, year: string}>}
+ * @returns {Promise<{type: string, fields: Record<string, string>, author: string, title: string, year: string | number}>}
  */
 export async function fetchReferenceByDoi(doi, fetchFunction = fetch) {
     const cleanDoi = doi.trim();
@@ -802,19 +808,13 @@ export async function fetchReferenceByDoi(doi, fetchFunction = fetch) {
 
     const data = await response.json();
     const work = data.message;
-
-    const title = work.title?.[0];
-
-    const author = work.author
-        ?.map((person) => {
-            if (person.family && person.given) {
-                return `${person.family}, ${person.given}`;
-            }
-
-            return person.family || person.given || person.name;
-        })
-        .filter(Boolean)
-        .join("; ");
+    const sourceType = String(work.type || "").toLowerCase();
+    const title = [
+        firstCrossrefValue(work.title),
+        firstCrossrefValue(work.subtitle)
+    ].filter(Boolean).join(": ");
+    const author = formatCrossrefContributors(work.author);
+    const editor = formatCrossrefContributors(work.editor);
 
     const dateFields = [
         "published-print",
@@ -823,24 +823,166 @@ export async function fetchReferenceByDoi(doi, fetchFunction = fetch) {
         "published"
     ];
 
-    let year = null;
+    let year = "";
+    let month = "";
 
     for (const field of dateFields) {
         const dateParts = work[field]?.["date-parts"]?.[0];
 
-        if (dateParts?.[0]) {
-            year = dateParts[0];
+        if (dateParts?.[0] !== undefined && dateParts?.[0] !== null) {
+            year = String(dateParts[0]);
+            const monthNumber = Number(dateParts[1]);
+            if (monthNumber >= 1 && monthNumber <= 12) {
+                month = [
+                    "jan", "feb", "mar", "apr", "may", "jun",
+                    "jul", "aug", "sep", "oct", "nov", "dec"
+                ][monthNumber - 1];
+            }
             break;
         }
     }
 
-    if (!author || !title || !year) {
+    if (!title || !year) {
         throw new Error("Julkaisun tiedoista puuttuu tarvittavia tietoja.");
     }
 
-    return {
-        author,
-        title,
-        year: String(year)
+    const dissertationDescription = [
+        firstCrossrefValue(work["degree"]),
+        firstCrossrefValue(work["dissertation-type"])
+    ].filter(Boolean).join(" ").toLowerCase();
+    const typeByCrossrefType = {
+        "journal-article": "article",
+        "book": "book",
+        "edited-book": "book",
+        "monograph": "book",
+        "reference-book": "book",
+        "book-chapter": "incollection",
+        "proceedings-article": "inproceedings",
+        "proceedings": "proceedings",
+        "report": "techreport",
+        "report-series": "techreport",
+        "posted-content": "unpublished"
     };
+    let type = sourceType === "dissertation"
+        ? dissertationDescription.includes("master")
+            ? "mastersthesis"
+            : "phdthesis"
+        : typeByCrossrefType[sourceType] || "misc";
+    const containerTitle = firstCrossrefValue(work["container-title"]);
+    const doiValue = firstCrossrefValue(work.DOI) || cleanDoi;
+    const fields = {};
+    const addField = (name, value) => {
+        const normalized = String(value || "").trim();
+        if (normalized) {
+            fields[name] = normalized;
+        }
+    };
+
+    addField("author", author);
+    addField("editor", editor);
+    addField("title", title);
+    addField("year", year);
+    addField("month", month);
+    addField("journal", type === "article" ? containerTitle : "");
+    addField(
+        "booktitle",
+        ["inbook", "incollection", "inproceedings"].includes(type)
+            ? containerTitle
+            : ""
+    );
+    addField("series", firstCrossrefValue(work["series-title"]) ||
+        firstCrossrefValue(work["collection-title"]));
+    addField("volume", firstCrossrefValue(work.volume));
+    addField(
+        "number",
+        type === "techreport"
+            ? firstCrossrefValue(work.number) || firstCrossrefValue(work["report-number"])
+            : firstCrossrefValue(work.issue)
+    );
+    addField(
+        "pages",
+        firstCrossrefValue(work.page) || firstCrossrefValue(work["article-number"])
+    );
+    addField("publisher", firstCrossrefValue(work.publisher));
+    addField(
+        "address",
+        firstCrossrefValue(work["publisher-location"]) ||
+            firstCrossrefValue(work["publisher-place"])
+    );
+    addField("edition", firstCrossrefValue(work["edition-number"]));
+    addField("institution", crossrefNames(work.institution));
+    addField("organization", crossrefNames(work.organization));
+    addField("school", type === "mastersthesis" || type === "phdthesis"
+        ? crossrefNames(work.institution) || firstCrossrefValue(work.publisher)
+        : "");
+    addField("type", type === "techreport"
+        ? firstCrossrefValue(work["report-type"])
+        : type === "mastersthesis" || type === "phdthesis"
+            ? firstCrossrefValue(work["dissertation-type"]) ||
+                firstCrossrefValue(work.degree)
+            : "");
+    addField("isbn", crossrefList(work.ISBN));
+    addField("issn", crossrefList(work.ISSN));
+    addField("doi", doiValue);
+    addField("url", firstCrossrefValue(work.URL) || `https://doi.org/${doiValue}`);
+    addField("keywords", crossrefList(work.subject));
+    addField("language", firstCrossrefValue(work.language));
+    addField("note", firstCrossrefValue(work.note));
+
+    if (type !== "misc" && !validateBibtexEntry({ type, fields })) {
+        type = "misc";
+    }
+
+    const referenceAuthor = fields.author || fields.editor || "";
+    const numericYear = Number(year);
+
+    return {
+        type,
+        fields,
+        author: referenceAuthor,
+        title,
+        year: Number.isInteger(numericYear) ? numericYear : year
+    };
+}
+
+function firstCrossrefValue(value) {
+    if (Array.isArray(value)) {
+        return firstCrossrefValue(value[0]);
+    }
+    if (typeof value === "string" || typeof value === "number") {
+        return String(value).trim();
+    }
+    if (value && typeof value === "object" && typeof value.name === "string") {
+        return value.name.trim();
+    }
+    return "";
+}
+
+function formatCrossrefContributors(people) {
+    if (!Array.isArray(people)) {
+        return "";
+    }
+
+    return people.map(person => {
+        if (person.family && person.given) {
+            return `${person.family}, ${person.given}`;
+        }
+        return person.family || person.given || person.name || "";
+    }).filter(Boolean).join(" and ");
+}
+
+function crossrefNames(values) {
+    if (!Array.isArray(values)) {
+        return firstCrossrefValue(values);
+    }
+    return values.map(value =>
+        firstCrossrefValue(value && typeof value === "object" ? value.name : value)
+    ).filter(Boolean).join("; ");
+}
+
+function crossrefList(values) {
+    if (!Array.isArray(values)) {
+        return firstCrossrefValue(values);
+    }
+    return values.map(firstCrossrefValue).filter(Boolean).join("; ");
 }

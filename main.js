@@ -53,7 +53,7 @@ function getFieldValue(name) {
     return getFieldInput(name)?.value || "";
 }
 
-function renderBibtexFields(initialValues = null) {
+function renderBibtexFields(initialValues = null, includeAdditionalFields = false) {
     const values = initialValues || Object.fromEntries(
         [...fieldsContainer.querySelectorAll("input")].map(input => [
             input.name,
@@ -62,13 +62,18 @@ function renderBibtexFields(initialValues = null) {
     );
     const schema = BIBTEX_ENTRY_TYPES[typeSelect.value];
     const groupedFields = schema.requiredGroups.flat();
-    const fieldNames = [
+    const schemaFields = [
         ...new Set([
             ...schema.required,
             ...groupedFields,
             ...schema.optional
         ])
     ];
+    const schemaFieldSet = new Set(schemaFields);
+    const additionalFields = includeAdditionalFields
+        ? Object.keys(values).filter(field => !schemaFieldSet.has(field))
+        : [];
+    const fieldNames = [...schemaFields, ...additionalFields];
 
     fieldsContainer.replaceChildren();
 
@@ -273,13 +278,13 @@ function setFormMode(isEditing, reference = null, shouldResetForm = false) {
         typeSelect.value = BIBTEX_ENTRY_TYPES[reference.type]
             ? reference.type
             : "misc";
+        editingReferenceId = reference.id;
         renderBibtexFields(reference.fields || {
             author: reference.author || "",
             title: reference.title || "",
             year: reference.year || ""
-        });
+        }, true);
         setBibtexFieldRequirements(false);
-        editingReferenceId = reference.id;
         formHeader.textContent = "Muokkaa viitettä";
         submitButton.textContent = "Tallenna muutokset";
         return;
@@ -325,13 +330,11 @@ function setFilterMode(isFiltering) {
 }
 
 function getBibtexEntryFromForm() {
-    const schema = BIBTEX_ENTRY_TYPES[typeSelect.value];
     const fields = Object.fromEntries(
-        [...new Set([
-            ...schema.required,
-            ...schema.requiredGroups.flat(),
-            ...schema.optional
-        ])].map(field => [field, getFieldValue(field)])
+        [...fieldsContainer.querySelectorAll("input")].map(input => [
+            input.name,
+            input.value
+        ])
     );
 
     return {
@@ -417,7 +420,7 @@ editor.addEventListener("toggle", () => {
 });
 
 typeSelect.addEventListener("change", () => {
-    renderBibtexFields();
+    renderBibtexFields(null, editingReferenceId !== null);
 });
 
 form.addEventListener("reset", () => {

@@ -681,14 +681,25 @@ test("DOI metadata is converted into a reference", async () => {
         ok: true,
         json: async () => ({
             message: {
+                type: "journal-article",
                 title: ["Example publication"],
+                subtitle: ["with metadata"],
                 author: [
                     { given: "Ada", family: "Lovelace" },
                     { given: "Alan", family: "Turing" }
                 ],
                 "published-print": {
                     "date-parts": [[2013, 1, 1]]
-                }
+                },
+                "container-title": ["Example Journal"],
+                volume: "12",
+                issue: "3",
+                page: "10--20",
+                publisher: "Example Publisher",
+                "publisher-location": "Helsinki",
+                ISSN: ["1234-5678"],
+                DOI: "10.1145/2380552.2380613",
+                URL: "https://example.test/article"
             }
         })
     });
@@ -699,10 +710,59 @@ test("DOI metadata is converted into a reference", async () => {
     );
 
     assert.deepEqual(result, {
-        author: "Lovelace, Ada; Turing, Alan",
-        title: "Example publication",
-        year: "2013"
+        type: "article",
+        fields: {
+            author: "Lovelace, Ada and Turing, Alan",
+            title: "Example publication: with metadata",
+            year: "2013",
+            month: "jan",
+            journal: "Example Journal",
+            volume: "12",
+            number: "3",
+            pages: "10--20",
+            publisher: "Example Publisher",
+            address: "Helsinki",
+            issn: "1234-5678",
+            doi: "10.1145/2380552.2380613",
+            url: "https://example.test/article"
+        },
+        author: "Lovelace, Ada and Turing, Alan",
+        title: "Example publication: with metadata",
+        year: 2013
     });
+
+    const references = [];
+    assert.equal(addReference(references, result), true);
+    assert.equal(references[0].type, "article");
+    assert.equal(references[0].fields.doi, "10.1145/2380552.2380613");
+    assert.ok(createBibtex(references).includes(
+        "url = {https://example.test/article}"
+    ));
+});
+
+test("DOI book chapters retain their container and map to incollection", async () => {
+    const fakeFetch = async () => ({
+        ok: true,
+        json: async () => ({
+            message: {
+                type: "book-chapter",
+                title: ["Chapter title"],
+                author: [{ given: "Ada", family: "Lovelace" }],
+                editor: [{ given: "Grace", family: "Hopper" }],
+                "container-title": ["Collected Works"],
+                publisher: "Example Press",
+                issued: { "date-parts": [[2024]] },
+                DOI: "10.1000/chapter"
+            }
+        })
+    });
+
+    const result = await fetchReferenceByDoi("10.1000/chapter", fakeFetch);
+
+    assert.equal(result.type, "incollection");
+    assert.equal(result.fields.booktitle, "Collected Works");
+    assert.equal(result.fields.editor, "Hopper, Grace");
+    assert.equal(result.fields.url, "https://doi.org/10.1000/chapter");
 });
 
 test("Invalid DOI is rejected", async () => {
