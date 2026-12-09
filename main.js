@@ -3,6 +3,7 @@ import {
     ensureReferenceIds,
     updateReference,
     createBibtex,
+    formatReferenceParts,
     filterReferences,
     extractPublicationDoi,
     fetchReferenceByDoi,
@@ -122,6 +123,18 @@ function setBibtexFieldRequirements(isFiltering = filterModeOn) {
     }
 }
 
+function appendFormattedReference(container, reference) {
+    for (const part of formatReferenceParts(reference)) {
+        if (part.italic) {
+            const emphasis = document.createElement("em");
+            emphasis.textContent = part.text;
+            container.append(emphasis);
+        } else {
+            container.append(document.createTextNode(part.text));
+        }
+    }
+}
+
 try {
     references = JSON.parse(localStorage.getItem("references") || "[]");
     if (!Array.isArray(references)) {
@@ -175,17 +188,8 @@ function renderReferences(referencesToRender = references, newReferenceId = null
 
     for (const reference of sortedReferences) {
         const item = document.createElement("li");
-        const authorText = document.createTextNode(reference.author
-            ? `${reference.author}. `
-            : "");
-        const titleText = document.createElement("em");
-        titleText.textContent = reference.title || reference.type || "misc";
-
         item.classList.toggle("new-reference", reference.id === newReferenceId);
-        if (reference.year) {
-            authorText.textContent += `(${reference.year}). `;
-        }
-        item.append(authorText, titleText, ".");
+        appendFormattedReference(item, reference);
         referenceList.append(item);
     }
 
@@ -218,16 +222,7 @@ function renderReferencesEditMode(newReferenceId = null) {
 
         const link = document.createElement("a");
         link.href = "#";
-        const authorText = document.createTextNode(reference.author
-            ? `${reference.author}. `
-            : "");
-        const titleText = document.createElement("em");
-        titleText.textContent = reference.title || reference.type || "misc";
-
-        if (reference.year) {
-            authorText.textContent += `(${reference.year}). `;
-        }
-        link.append(authorText, titleText, ".");
+        appendFormattedReference(link, reference);
         link.addEventListener("click", (event) => {
             event.preventDefault();
             setFormMode(true, reference);

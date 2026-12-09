@@ -28,6 +28,16 @@ Samaa viitettä ei voi tallentaa kahdesti
     Get Text    css=#message    *=    viite on jo tallennettu
     Get Element Count    css=#reference-list li    ==    1
 
+Artikkeliviite näyttää kaikki annetut ydintiedot
+    Select Options By    css=#bibtex-type    label    @article
+    Fill Reference    Aino Esimerkki    Ohjelmistotuotannon perusteet    2024
+    Fill Text    css=#journal    Ohjelmistolehti
+    Fill Text    css=#volume    12
+    Fill Text    css=#number    3
+    Fill Text    css=#pages    10--20
+    Click    css=#reference-form button[type="submit"]
+    Get Text    css=#reference-list li    ==    Aino Esimerkki. (2024). Ohjelmistotuotannon perusteet. Ohjelmistolehti, 12(3), 10–20.
+
 Puuttuva tekijä estää tallentamisen
     Select Options By    css=#bibtex-type    label    @article
     Fill Reference    ${EMPTY}    Ohjelmistotuotannon perusteet    2024

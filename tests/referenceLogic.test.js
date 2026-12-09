@@ -9,6 +9,7 @@ import {
     ensureReferenceIds,
     updateReference,
     formatReference,
+    formatReferenceParts,
     createBibtex,
     BIBTEX_ENTRY_TYPES,
     validateBibtexEntry,
@@ -190,6 +191,81 @@ test("Reference is formatted in APA 7 style", () => {
         }),
         "Matti Meikalainen. (2024). JavaScript."
     );
+});
+
+test("Article citations include BibTeX metadata with APA punctuation and emphasis", () => {
+    const article = {
+        type: "article",
+        fields: {
+            author: "A. Author",
+            title: "Article title",
+            journal: "Journal of Examples",
+            year: "2024",
+            volume: "12",
+            number: "3",
+            pages: "10--20",
+            note: "Revised edition",
+            key: "author2024"
+        }
+    };
+
+    assert.equal(
+        formatReference(article),
+        "A. Author. (2024). Article title. Journal of Examples, 12(3), 10–20. Revised edition. Lisätiedot: key: author2024."
+    );
+    assert.deepEqual(
+        formatReferenceParts(article)
+            .filter(part => part.italic)
+            .map(part => part.text),
+        ["Journal of Examples", ", 12"]
+    );
+});
+
+test("Book citations include editor, edition, publisher, and remaining BibTeX metadata", () => {
+    const book = {
+        type: "book",
+        fields: {
+            editor: "Ada Editor and Bob Editor",
+            title: "Complete Book",
+            year: "2024",
+            edition: "2nd",
+            volume: "4",
+            publisher: "Example Press",
+            address: "Helsinki",
+            key: "complete-book"
+        }
+    };
+
+    assert.equal(
+        formatReference(book),
+        "Ada Editor and Bob Editor (Eds.). (2024). Complete Book (2nd ed., Vol. 4). Example Press (Helsinki). Lisätiedot: key: complete-book."
+    );
+    assert.ok(
+        formatReferenceParts(book).some(part =>
+            part.italic && part.text === "Complete Book"
+        )
+    );
+});
+
+test("Formatted references retain every non-empty field for every BibTeX type", () => {
+    for (const [type, schema] of Object.entries(BIBTEX_ENTRY_TYPES)) {
+        const names = new Set([
+            ...schema.required,
+            ...schema.requiredGroups.flat(),
+            ...schema.optional
+        ]);
+        const fields = Object.fromEntries(
+            [...names].map(name => [name, `value${name}`])
+        );
+        const citation = formatReference({ type, fields });
+
+        for (const name of names) {
+            assert.ok(
+                citation.includes(`value${name}`),
+                `${type} citation omitted ${name}`
+            );
+        }
+    }
 });
 
 test("BibTeX types expose the standard entry kinds and their documented fields", () => {

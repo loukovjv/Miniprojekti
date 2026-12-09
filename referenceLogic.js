@@ -366,13 +366,294 @@ export function updateReference(references, id, updatedReference) {
 }
 
 /**
- * Formats a reference in APA 7 style.
+ * Formats a reference in APA 7 style using all available BibTeX fields.
  *
  * @param {Reference} reference
  * @returns {string} The formatted reference.
  */
 export function formatReference(reference) {
-    return `${reference.author}. (${reference.year}). ${reference.title}.`;
+    return formatReferenceParts(reference)
+        .map(part => part.text)
+        .join("")
+        .trim();
+}
+
+/**
+ * Returns formatted citation fragments so the UI can italicize APA-styled titles.
+ *
+ * @param {Reference} reference
+ * @returns {Array<{text: string, italic: boolean}>}
+ */
+export function formatReferenceParts(reference) {
+    const fields = reference.fields || {};
+    const usedFields = new Set();
+    const parts = [];
+    const value = (field) => {
+        const fallback = field === "author" || field === "title" || field === "year"
+            ? reference[field]
+            : "";
+        return String(fields[field] ?? fallback ?? "").trim();
+    };
+    const markUsed = (...names) => names.forEach(name => usedFields.add(name));
+    const append = (text, italic = false) => {
+        if (text) {
+            parts.push({ text, italic });
+        }
+    };
+    const appendSentence = (text, italic = false) => {
+        if (text) {
+            append(`${/[.!?]$/.test(text) ? text : `${text}.`} `, italic);
+        }
+    };
+    const appendTitle = (text, italic, modifiers = []) => {
+        if (!text) {
+            return;
+        }
+        append(text, italic);
+        if (modifiers.length > 0) {
+            append(` (${modifiers.join(", ")})`);
+        }
+        const ending = modifiers.length > 0
+            ? modifiers[modifiers.length - 1]
+            : text;
+        append(`${/[.!?]$/.test(ending) ? "" : "."} `);
+    };
+    const publisherText = (publisherField, addressField = "address") => {
+        const publisher = value(publisherField);
+        const address = value(addressField);
+        markUsed(publisherField);
+        if (publisher && address) {
+            markUsed(addressField);
+        }
+        return publisher
+            ? `${publisher}${address ? ` (${address})` : ""}`
+            : "";
+    };
+    const addContributor = (name, role = "") => {
+        const contributor = value(name);
+        markUsed(name);
+        if (contributor) {
+            appendSentence(`${contributor}${role ? ` (${role})` : ""}`);
+        }
+        return Boolean(contributor);
+    };
+    const title = value("title");
+    const dateYear = value("year");
+    const month = value("month");
+    const monthNames = {
+        jan: "January",
+        feb: "February",
+        mar: "March",
+        apr: "April",
+        may: "May",
+        jun: "June",
+        jul: "July",
+        aug: "August",
+        sep: "September",
+        oct: "October",
+        nov: "November",
+        dec: "December"
+    };
+    const dateMonth = monthNames[month.toLowerCase()] || month;
+    const date = dateYear
+        ? `${dateYear}${dateMonth ? `, ${dateMonth}` : ""}`
+        : dateMonth
+            ? `n.d., ${dateMonth}`
+            : "n.d.";
+    const type = reference.type || "misc";
+    const isProceedingsPaper = type === "conference" || type === "inproceedings";
+
+    markUsed("year", "month", "title");
+    addContributor("author");
+    if (!value("author")) {
+        const editor = value("editor");
+        addContributor("editor", /(;|\band\b|&)/i.test(editor) ? "Eds." : "Ed.");
+    }
+    append(`(${date}). `);
+
+    if (type === "article") {
+        appendTitle(title, false);
+        append(value("journal"), true);
+        markUsed("journal");
+        const volume = value("volume");
+        const number = value("number");
+        if (volume) {
+            append(`, ${volume}`, true);
+        }
+        if (number) {
+            append(`${volume ? "" : ", "}(${number})`);
+        }
+        if (volume || number) {
+            markUsed("volume", "number");
+        }
+        const pages = value("pages");
+        if (pages) {
+            append(`, ${pages.replace(/--?/g, "–")}`);
+            markUsed("pages");
+        }
+        append(". ");
+    } else if (isProceedingsPaper || type === "inbook" || type === "incollection") {
+        appendTitle(title, false);
+        const editor = type === "inbook" ? "" : value("editor");
+        const booktitle = value("booktitle");
+        if (editor || booktitle) {
+            append("In ");
+            if (editor) {
+                append(`${editor} (${/(;|\band\b|&)/i.test(editor) ? "Eds." : "Ed."}), `);
+                markUsed("editor");
+            }
+            append(booktitle, true);
+            markUsed("booktitle");
+            const volume = value("volume");
+            const number = value("number");
+            const series = value("series");
+            const containerDetails = [];
+            if (volume) {
+                containerDetails.push(`Vol. ${volume}`);
+                markUsed("volume");
+            }
+            if (number) {
+                containerDetails.push(`No. ${number}`);
+                markUsed("number");
+            }
+            if (series) {
+                containerDetails.push(series);
+                markUsed("series");
+            }
+            if (containerDetails.length > 0) {
+                append(` (${containerDetails.join(", ")})`, true);
+            }
+            const chapter = value("chapter");
+            const pages = value("pages");
+            const pageDetails = [];
+            if (chapter) {
+                pageDetails.push(`Chapter ${chapter}`);
+                markUsed("chapter");
+            }
+            if (pages) {
+                pageDetails.push(`pp. ${pages.replace(/--?/g, "–")}`);
+                markUsed("pages");
+            }
+            if (pageDetails.length > 0) {
+                append(` (${pageDetails.join(", ")})`);
+            }
+            const ending = pageDetails.length > 0
+                ? pageDetails[pageDetails.length - 1]
+                : containerDetails.length > 0
+                    ? containerDetails[containerDetails.length - 1]
+                    : booktitle;
+            append(`${/[.!?]$/.test(ending) ? "" : "."} `);
+        } else {
+            const chapter = value("chapter");
+            const pages = value("pages");
+            const details = [];
+            if (chapter) {
+                details.push(`Chapter ${chapter}`);
+                markUsed("chapter");
+            }
+            if (pages) {
+                details.push(`pp. ${pages.replace(/--?/g, "–")}`);
+                markUsed("pages");
+            }
+            if (details.length > 0) {
+                append(`(${details.join(", ")}). `);
+            }
+        }
+        appendSentence(publisherText("publisher"));
+        appendSentence(value("organization"));
+        markUsed("organization");
+    } else if (type === "book" || type === "booklet" || type === "manual" ||
+               type === "proceedings" || type === "phdthesis" ||
+               type === "mastersthesis" || type === "techreport" ||
+               type === "misc" || type === "unpublished") {
+        const modifiers = [];
+        const edition = value("edition");
+        const volume = value("volume");
+        const number = value("number");
+        const series = value("series");
+        const reportType = value("type");
+
+        if (edition) {
+            modifiers.push(/\b(ed\.?|edition|painos)\b/i.test(edition)
+                ? edition
+                : `${edition} ed.`);
+            markUsed("edition");
+        }
+        if (volume) {
+            modifiers.push(`Vol. ${volume}`);
+            markUsed("volume");
+        }
+        if (number) {
+            modifiers.push(`No. ${number}`);
+            markUsed("number");
+        }
+        if (series) {
+            modifiers.push(series);
+            markUsed("series");
+        }
+
+        if (type === "mastersthesis" || type === "phdthesis") {
+            const thesisKind = type === "mastersthesis"
+                ? "Master's thesis"
+                : "Doctoral dissertation";
+            appendTitle(title, true);
+            append(`[${reportType || thesisKind}${value("school")
+                ? `, ${value("school")}`
+                : ""}]. `);
+            markUsed("type", "school");
+        } else if (type === "techreport") {
+            if (reportType) {
+                modifiers.push(reportType);
+                markUsed("type");
+            }
+            appendTitle(title, true, modifiers);
+            appendSentence(publisherText("institution"));
+        } else {
+            appendTitle(title, true, modifiers);
+            if (type === "unpublished") {
+                append("[Unpublished manuscript]. ");
+            }
+            appendSentence(publisherText("publisher"));
+            const organization = value("organization");
+            const address = value("address");
+            if (type === "manual" && organization) {
+                appendSentence(address ? `${organization}, ${address}` : organization);
+                markUsed("address");
+            } else {
+                appendSentence(organization);
+            }
+            markUsed("organization");
+            appendSentence(value("howpublished"));
+            markUsed("howpublished");
+        }
+    } else {
+        appendTitle(title, true);
+    }
+
+    if (type === "booklet") {
+        const address = value("address");
+        if (address) {
+            appendSentence(address);
+            markUsed("address");
+        }
+    }
+
+    const note = value("note");
+    if (note) {
+        appendSentence(note);
+        markUsed("note");
+    }
+
+    const remainingFields = Object.entries(fields)
+        .filter(([name, fieldValue]) =>
+            !usedFields.has(name) && String(fieldValue).trim() !== ""
+        )
+        .map(([name, fieldValue]) => `${name}: ${String(fieldValue).trim()}`);
+    if (remainingFields.length > 0) {
+        appendSentence(`Lisätiedot: ${remainingFields.join("; ")}`);
+    }
+
+    return parts;
 }
 
 
