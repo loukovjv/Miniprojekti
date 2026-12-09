@@ -1,5 +1,137 @@
 
 /**
+ * Required and optional fields for the standard BibTeX entry types.
+ * Each requiredGroups group means at least one of its fields must be present.
+ */
+export const BIBTEX_ENTRY_TYPES = {
+    article: {
+        required: ["author", "title", "journal", "year"],
+        requiredGroups: [],
+        optional: ["volume", "number", "pages", "month", "note", "key"]
+    },
+    book: {
+        required: ["title", "publisher", "year"],
+        requiredGroups: [["author", "editor"]],
+        optional: ["volume", "number", "series", "address", "edition", "month", "note", "key"]
+    },
+    booklet: {
+        required: ["title"],
+        requiredGroups: [],
+        optional: ["author", "howpublished", "address", "month", "year", "note", "key"]
+    },
+    conference: {
+        required: ["author", "title", "booktitle", "year"],
+        requiredGroups: [],
+        optional: ["crossref", "editor", "volume", "number", "series", "pages", "address", "month", "organization", "publisher", "note", "key"]
+    },
+    inbook: {
+        required: ["title", "publisher", "year"],
+        requiredGroups: [["author", "editor"], ["chapter", "pages"]],
+        optional: ["volume", "number", "series", "type", "address", "edition", "month", "note", "key", "booktitle"]
+    },
+    incollection: {
+        required: ["author", "title", "booktitle", "publisher", "year"],
+        requiredGroups: [],
+        optional: ["crossref", "editor", "volume", "number", "series", "type", "chapter", "pages", "address", "edition", "month", "note", "key"]
+    },
+    inproceedings: {
+        required: ["author", "title", "booktitle", "year"],
+        requiredGroups: [],
+        optional: ["crossref", "editor", "volume", "number", "series", "pages", "address", "month", "organization", "publisher", "note", "key"]
+    },
+    manual: {
+        required: ["title"],
+        requiredGroups: [],
+        optional: ["author", "organization", "address", "edition", "month", "year", "note", "key"]
+    },
+    mastersthesis: {
+        required: ["author", "title", "school", "year"],
+        requiredGroups: [],
+        optional: ["type", "address", "month", "note", "key"]
+    },
+    misc: {
+        required: [],
+        requiredGroups: [],
+        optional: ["author", "title", "howpublished", "month", "year", "note", "key"]
+    },
+    phdthesis: {
+        required: ["author", "title", "school", "year"],
+        requiredGroups: [],
+        optional: ["type", "address", "month", "note", "key"]
+    },
+    proceedings: {
+        required: ["title", "year"],
+        requiredGroups: [],
+        optional: ["editor", "volume", "number", "series", "address", "month", "organization", "publisher", "note", "key"]
+    },
+    techreport: {
+        required: ["author", "title", "institution", "year"],
+        requiredGroups: [],
+        optional: ["type", "number", "address", "month", "note", "key"]
+    },
+    unpublished: {
+        required: ["author", "title", "note"],
+        requiredGroups: [],
+        optional: ["month", "year", "key"]
+    }
+};
+
+const BIBTEX_FIELD_LABELS = {
+    address: "Julkaisupaikka",
+    author: "Tekijä",
+    booktitle: "Kirjan tai kokoelman nimi",
+    chapter: "Luku",
+    crossref: "Viite toiseen tietueeseen",
+    doi: "DOI",
+    edition: "Painos",
+    editor: "Toimittaja",
+    howpublished: "Julkaisutapa",
+    institution: "Organisaatio",
+    isbn: "ISBN",
+    issn: "ISSN",
+    journal: "Lehti",
+    keywords: "Avainsanat",
+    language: "Kieli",
+    key: "Lajitteluavain",
+    month: "Kuukausi",
+    note: "Lisätieto",
+    number: "Numero",
+    organization: "Järjestävä organisaatio",
+    pages: "Sivut",
+    publisher: "Julkaisija",
+    school: "Oppilaitos",
+    series: "Sarja",
+    title: "Otsikko",
+    type: "Tyyppi",
+    url: "URL",
+    volume: "Vuosikerta",
+    year: "Julkaisuvuosi"
+};
+
+export function getBibtexFieldLabel(field) {
+    return BIBTEX_FIELD_LABELS[field] || field;
+}
+
+/**
+ * Validates an entry against the required fields for its BibTeX type.
+ *
+ * @param {{type: string, fields: Record<string, string>}} entry
+ * @returns {boolean}
+ */
+export function validateBibtexEntry(entry) {
+    const schema = BIBTEX_ENTRY_TYPES[entry.type];
+    if (!schema || !entry.fields || typeof entry.fields !== "object") {
+        return false;
+    }
+
+    return schema.required.every(field =>
+        String(entry.fields[field] || "").trim() !== ""
+    ) && schema.requiredGroups.every(group =>
+        group.some(field => String(entry.fields[field] || "").trim() !== "")
+    );
+}
+
+/**
  * Checks whether the reference fields contain valid values.
  *
  * @param {string} author
@@ -68,6 +200,56 @@ export function ensureReferenceIds(references) {
     return changed;
 }
 
+function referenceFields(reference) {
+    return reference.fields || {
+        author: reference.author,
+        title: reference.title,
+        year: String(reference.year)
+    };
+}
+
+function normalizedFields(fields) {
+    return JSON.stringify(Object.entries(fields)
+        .filter(([, value]) => String(value).trim() !== "")
+        .sort(([first], [second]) => first.localeCompare(second))
+        .map(([field, value]) => [field, String(value).trim().toLowerCase()]));
+}
+
+function hasCompleteCoreFields(fields) {
+    return Boolean(
+        (fields.author || fields.editor) &&
+        (fields.title || fields.booktitle) &&
+        fields.year
+    );
+}
+
+function isDuplicateEntry(references, fields, type) {
+    const author = fields.author || fields.editor || "";
+    const title = fields.title || fields.booktitle || "";
+    const year = fields.year || "";
+
+    return references.some(reference => {
+        const existingFields = referenceFields(reference);
+        const existingAuthor = existingFields.author || existingFields.editor || "";
+        const existingTitle = existingFields.title || existingFields.booktitle || "";
+        const existingYear = existingFields.year || "";
+
+        if (
+            hasCompleteCoreFields(fields) &&
+            hasCompleteCoreFields(existingFields)
+        ) {
+            return isDuplicate([{
+                author: existingAuthor,
+                title: existingTitle,
+                year: existingYear
+            }], { author, title, year });
+        }
+
+        return (reference.type || "misc") === type &&
+            normalizedFields(existingFields) === normalizedFields(fields);
+    });
+}
+
 /**
  * Validates and adds a reference to the collection.
  *
@@ -76,15 +258,41 @@ export function ensureReferenceIds(references) {
  * @returns {boolean} True when the reference was added.
  */
 export function addReference(references, newReference) {
-    if (!validateReference(
-        newReference.author,
-        newReference.title,
-        newReference.year
-    )) {
-        return false;
+    const hasBibtexFields = newReference.fields &&
+        typeof newReference.type === "string";
+
+    if (hasBibtexFields) {
+        if (
+            !validateBibtexEntry(newReference) ||
+            isDuplicateEntry(references, newReference.fields, newReference.type)
+        ) {
+            return false;
+        }
+
+        const fields = Object.fromEntries(Object.entries(newReference.fields)
+            .map(([field, value]) => [field, String(value).trim()])
+            .filter(([, value]) => value !== ""));
+        const author = fields.author || fields.editor || "";
+        const title = fields.title || fields.booktitle || "";
+        const year = fields.year || "";
+
+        references.push({
+            id: globalThis.crypto.randomUUID(),
+            type: newReference.type,
+            fields,
+            author,
+            title,
+            year: Number.isInteger(Number(year)) && year !== ""
+                ? Number(year)
+                : year
+        });
+        return true;
     }
 
-    if (isDuplicate(references, newReference)) {
+    if (
+        !validateReference(newReference.author, newReference.title, newReference.year) ||
+        isDuplicate(references, newReference)
+    ) {
         return false;
     }
 
@@ -107,22 +315,50 @@ export function addReference(references, newReference) {
  * @returns {boolean} True when the reference was updated.
  */
 export function updateReference(references, id, updatedReference) {
+    const reference = references.find(item => item.id === id);
+    if (!reference) {
+        return false;
+    }
+
+    const otherReferences = references.filter(item => item.id !== id);
+    const hasBibtexFields = updatedReference.fields &&
+        typeof updatedReference.type === "string";
+
+    if (hasBibtexFields) {
+        if (
+            !validateBibtexEntry(updatedReference) ||
+            isDuplicateEntry(otherReferences, updatedReference.fields, updatedReference.type)
+        ) {
+            return false;
+        }
+
+        const fields = Object.fromEntries(Object.entries(updatedReference.fields)
+            .map(([field, value]) => [field, String(value).trim()])
+            .filter(([, value]) => value !== ""));
+        const author = fields.author || fields.editor || "";
+        const title = fields.title || fields.booktitle || "";
+        const year = fields.year || "";
+
+        Object.assign(reference, {
+            type: updatedReference.type,
+            fields,
+            author,
+            title,
+            year: Number.isInteger(Number(year)) && year !== ""
+                ? Number(year)
+                : year
+        });
+        return true;
+    }
+
     if (
         !validateReference(
             updatedReference.author,
             updatedReference.title,
             updatedReference.year
-        )
+        ) ||
+        isDuplicate(otherReferences, updatedReference)
     ) {
-        return false;
-    }
-
-    const reference = references.find(item => item.id === id);
-    const duplicateExists = isDuplicate(
-        references.filter(item => item.id !== id),
-        updatedReference
-    );
-    if (!reference || duplicateExists) {
         return false;
     }
 
@@ -136,13 +372,261 @@ export function updateReference(references, id, updatedReference) {
 }
 
 /**
- * Formats a reference in APA 7 style.
+ * Formats a reference in APA 7 style using its citation-relevant fields.
  *
  * @param {Reference} reference
  * @returns {string} The formatted reference.
  */
 export function formatReference(reference) {
-    return `${reference.author}. (${reference.year}). ${reference.title}.`;
+    return formatReferenceParts(reference)
+        .map(part => part.text)
+        .join("")
+        .trim();
+}
+
+/**
+ * Returns formatted citation fragments so the UI can italicize APA-styled titles.
+ *
+ * @param {Reference} reference
+ * @returns {Array<{text: string, italic: boolean}>}
+ */
+export function formatReferenceParts(reference) {
+    const fields = reference.fields || {};
+    const parts = [];
+    const value = (field) => {
+        const fallback = field === "author" || field === "title" || field === "year"
+            ? reference[field]
+            : "";
+        return String(fields[field] ?? fallback ?? "").trim();
+    };
+    const append = (text, italic = false) => {
+        if (text) {
+            parts.push({ text, italic });
+        }
+    };
+    const appendSentence = (text, italic = false) => {
+        if (text) {
+            append(`${/[.!?]$/.test(text) ? text : `${text}.`} `, italic);
+        }
+    };
+    const appendTitle = (text, italic, modifiers = []) => {
+        if (!text) {
+            return;
+        }
+        append(text, italic);
+        if (modifiers.length > 0) {
+            append(` (${modifiers.join(", ")})`);
+        }
+        const ending = modifiers.length > 0
+            ? modifiers[modifiers.length - 1]
+            : text;
+        append(`${/[.!?]$/.test(ending) ? "" : "."} `);
+    };
+    const publisherText = (publisherField, addressField = "address") => {
+        const publisher = value(publisherField);
+        const address = value(addressField);
+        return publisher
+            ? `${publisher}${address ? ` (${address})` : ""}`
+            : "";
+    };
+    const addContributor = (name, role = "") => {
+        const contributor = value(name);
+        if (contributor) {
+            appendSentence(`${contributor}${role ? ` (${role})` : ""}`);
+        }
+        return Boolean(contributor);
+    };
+    const title = value("title");
+    const dateYear = value("year");
+    const month = value("month");
+    const monthNames = {
+        jan: "January",
+        feb: "February",
+        mar: "March",
+        apr: "April",
+        may: "May",
+        jun: "June",
+        jul: "July",
+        aug: "August",
+        sep: "September",
+        oct: "October",
+        nov: "November",
+        dec: "December"
+    };
+    const dateMonth = monthNames[month.toLowerCase()] || month;
+    const date = dateYear
+        ? `${dateYear}${dateMonth ? `, ${dateMonth}` : ""}`
+        : dateMonth
+            ? `n.d., ${dateMonth}`
+            : "n.d.";
+    const type = reference.type || "misc";
+    const isProceedingsPaper = type === "conference" || type === "inproceedings";
+
+    addContributor("author");
+    if (!value("author")) {
+        const editor = value("editor");
+        addContributor("editor", /(;|\band\b|&)/i.test(editor) ? "Eds." : "Ed.");
+    }
+    append(`(${date}). `);
+
+    if (type === "article") {
+        appendTitle(title, false);
+        append(value("journal"), true);
+        const volume = value("volume");
+        const number = value("number");
+        if (volume) {
+            append(`, ${volume}`, true);
+        }
+        if (number) {
+            append(`${volume ? "" : ", "}(${number})`);
+        }
+        const pages = value("pages");
+        if (pages) {
+            append(`, ${pages.replace(/--?/g, "–")}`);
+        }
+        append(". ");
+    } else if (isProceedingsPaper || type === "inbook" || type === "incollection") {
+        appendTitle(title, false);
+        const editor = type === "inbook" ? "" : value("editor");
+        const booktitle = value("booktitle");
+        if (editor || booktitle) {
+            append("In ");
+            if (editor) {
+                append(`${editor} (${/(;|\band\b|&)/i.test(editor) ? "Eds." : "Ed."}), `);
+            }
+            append(booktitle, true);
+            const volume = value("volume");
+            const number = value("number");
+            const series = value("series");
+            const containerDetails = [];
+            if (volume) {
+                containerDetails.push(`Vol. ${volume}`);
+            }
+            if (number) {
+                containerDetails.push(`No. ${number}`);
+            }
+            if (series) {
+                containerDetails.push(series);
+            }
+            if (containerDetails.length > 0) {
+                append(` (${containerDetails.join(", ")})`, true);
+            }
+            const chapter = value("chapter");
+            const pages = value("pages");
+            const pageDetails = [];
+            if (chapter) {
+                pageDetails.push(`Chapter ${chapter}`);
+            }
+            if (pages) {
+                pageDetails.push(`pp. ${pages.replace(/--?/g, "–")}`);
+            }
+            if (pageDetails.length > 0) {
+                append(` (${pageDetails.join(", ")})`);
+            }
+            const ending = pageDetails.length > 0
+                ? pageDetails[pageDetails.length - 1]
+                : containerDetails.length > 0
+                    ? containerDetails[containerDetails.length - 1]
+                    : booktitle;
+            append(`${/[.!?]$/.test(ending) ? "" : "."} `);
+        } else {
+            const chapter = value("chapter");
+            const pages = value("pages");
+            const details = [];
+            if (chapter) {
+                details.push(`Chapter ${chapter}`);
+            }
+            if (pages) {
+                details.push(`pp. ${pages.replace(/--?/g, "–")}`);
+            }
+            if (details.length > 0) {
+                append(`(${details.join(", ")}). `);
+            }
+        }
+        appendSentence(publisherText("publisher"));
+        appendSentence(value("organization"));
+    } else if (type === "book" || type === "booklet" || type === "manual" ||
+               type === "proceedings" || type === "phdthesis" ||
+               type === "mastersthesis" || type === "techreport" ||
+               type === "misc" || type === "unpublished") {
+        const modifiers = [];
+        const edition = value("edition");
+        const volume = value("volume");
+        const number = value("number");
+        const series = value("series");
+        const reportType = value("type");
+
+        if (edition) {
+            modifiers.push(/\b(ed\.?|edition|painos)\b/i.test(edition)
+                ? edition
+                : `${edition} ed.`);
+        }
+        if (volume) {
+            modifiers.push(`Vol. ${volume}`);
+        }
+        if (number) {
+            modifiers.push(`No. ${number}`);
+        }
+        if (series) {
+            modifiers.push(series);
+        }
+
+        if (type === "mastersthesis" || type === "phdthesis") {
+            const thesisKind = type === "mastersthesis"
+                ? "Master's thesis"
+                : "Doctoral dissertation";
+            appendTitle(title, true);
+            append(`[${reportType || thesisKind}${value("school")
+                ? `, ${value("school")}`
+                : ""}]. `);
+        } else if (type === "techreport") {
+            if (reportType) {
+                modifiers.push(reportType);
+            }
+            appendTitle(title, true, modifiers);
+            appendSentence(publisherText("institution"));
+        } else {
+            appendTitle(title, true, modifiers);
+            if (type === "unpublished") {
+                append("[Unpublished manuscript]. ");
+            }
+            appendSentence(publisherText("publisher"));
+            const organization = value("organization");
+            const address = value("address");
+            if (type === "manual" && organization) {
+                appendSentence(address ? `${organization}, ${address}` : organization);
+            } else {
+                appendSentence(organization);
+            }
+            appendSentence(value("howpublished"));
+        }
+    } else {
+        appendTitle(title, true);
+    }
+
+    if (type === "booklet") {
+        const address = value("address");
+        if (address) {
+            appendSentence(address);
+        }
+    }
+
+    const note = value("note");
+    if (note) {
+        appendSentence(note);
+    }
+
+    const doi = value("doi")
+        .replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "")
+        .replace(/^doi:\s*/i, "");
+    const locator = doi
+        ? `https://doi.org/${doi}`
+        : value("url");
+    if (locator) {
+        append(locator);
+    }
+
+    return parts;
 }
 
 
@@ -200,16 +684,37 @@ function escapeBibtex(value) {
  */
 export function createBibtex(references) {
     return references.map((reference, index) => {
-        const key = `${reference.author}-${reference.year}-${index + 1}`
+        const fields = reference.fields || {
+            author: reference.author,
+            title: reference.title,
+            year: reference.year
+        };
+        const keySource = fields.author || fields.editor || reference.author ||
+            fields.title || reference.title || "reference";
+        const entryType = BIBTEX_ENTRY_TYPES[reference.type]
+            ? reference.type
+            : "misc";
+        const key = `${keySource}-${fields.year || reference.year || index + 1}-${index + 1}`
             .normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "")
             .replace(/[^a-zA-Z0-9-]/g, "-")
             .replace(/-+/g, "-");
 
-        return `@misc{${key},
+        if (!reference.fields) {
+            return `@misc{${key},
   author = {${escapeBibtex(reference.author)}},
   title = {${escapeBibtex(reference.title)}},
   year = {${escapeBibtex(reference.year)}}
+}`;
+        }
+
+        const bibtexFields = Object.entries(fields)
+            .filter(([, value]) => String(value).trim() !== "")
+            .map(([field, value]) => `  ${field} = {${escapeBibtex(value)}}`)
+            .join(",\n");
+
+        return `@${entryType}{${key},
+${bibtexFields}
 }`;
     }).join("\n\n");
 }
@@ -251,7 +756,7 @@ export function extractPublicationDoi(url) {
  *
  * @param {string} doi
  * @param {Function} fetchFunction
- * @returns {Promise<{author: string, title: string, year: string}>}
+ * @returns {Promise<{type: string, fields: Record<string, string>, author: string, title: string, year: string | number}>}
  */
 export async function fetchReferenceByDoi(doi, fetchFunction = fetch) {
     const cleanDoi = doi.trim();
@@ -270,19 +775,13 @@ export async function fetchReferenceByDoi(doi, fetchFunction = fetch) {
 
     const data = await response.json();
     const work = data.message;
-
-    const title = work.title?.[0];
-
-    const author = work.author
-        ?.map((person) => {
-            if (person.family && person.given) {
-                return `${person.family}, ${person.given}`;
-            }
-
-            return person.family || person.given || person.name;
-        })
-        .filter(Boolean)
-        .join("; ");
+    const sourceType = String(work.type || "").toLowerCase();
+    const title = [
+        firstCrossrefValue(work.title),
+        firstCrossrefValue(work.subtitle)
+    ].filter(Boolean).join(": ");
+    const author = formatCrossrefContributors(work.author);
+    const editor = formatCrossrefContributors(work.editor);
 
     const dateFields = [
         "published-print",
@@ -291,24 +790,166 @@ export async function fetchReferenceByDoi(doi, fetchFunction = fetch) {
         "published"
     ];
 
-    let year = null;
+    let year = "";
+    let month = "";
 
     for (const field of dateFields) {
         const dateParts = work[field]?.["date-parts"]?.[0];
 
-        if (dateParts?.[0]) {
-            year = dateParts[0];
+        if (dateParts?.[0] !== undefined && dateParts?.[0] !== null) {
+            year = String(dateParts[0]);
+            const monthNumber = Number(dateParts[1]);
+            if (monthNumber >= 1 && monthNumber <= 12) {
+                month = [
+                    "jan", "feb", "mar", "apr", "may", "jun",
+                    "jul", "aug", "sep", "oct", "nov", "dec"
+                ][monthNumber - 1];
+            }
             break;
         }
     }
 
-    if (!author || !title || !year) {
+    if (!title || !year) {
         throw new Error("Julkaisun tiedoista puuttuu tarvittavia tietoja.");
     }
 
-    return {
-        author,
-        title,
-        year: String(year)
+    const dissertationDescription = [
+        firstCrossrefValue(work["degree"]),
+        firstCrossrefValue(work["dissertation-type"])
+    ].filter(Boolean).join(" ").toLowerCase();
+    const typeByCrossrefType = {
+        "journal-article": "article",
+        "book": "book",
+        "edited-book": "book",
+        "monograph": "book",
+        "reference-book": "book",
+        "book-chapter": "incollection",
+        "proceedings-article": "inproceedings",
+        "proceedings": "proceedings",
+        "report": "techreport",
+        "report-series": "techreport",
+        "posted-content": "unpublished"
     };
+    let type = sourceType === "dissertation"
+        ? dissertationDescription.includes("master")
+            ? "mastersthesis"
+            : "phdthesis"
+        : typeByCrossrefType[sourceType] || "misc";
+    const containerTitle = firstCrossrefValue(work["container-title"]);
+    const doiValue = firstCrossrefValue(work.DOI) || cleanDoi;
+    const fields = {};
+    const addField = (name, value) => {
+        const normalized = String(value || "").trim();
+        if (normalized) {
+            fields[name] = normalized;
+        }
+    };
+
+    addField("author", author);
+    addField("editor", editor);
+    addField("title", title);
+    addField("year", year);
+    addField("month", month);
+    addField("journal", type === "article" ? containerTitle : "");
+    addField(
+        "booktitle",
+        ["inbook", "incollection", "inproceedings"].includes(type)
+            ? containerTitle
+            : ""
+    );
+    addField("series", firstCrossrefValue(work["series-title"]) ||
+        firstCrossrefValue(work["collection-title"]));
+    addField("volume", firstCrossrefValue(work.volume));
+    addField(
+        "number",
+        type === "techreport"
+            ? firstCrossrefValue(work.number) || firstCrossrefValue(work["report-number"])
+            : firstCrossrefValue(work.issue)
+    );
+    addField(
+        "pages",
+        firstCrossrefValue(work.page) || firstCrossrefValue(work["article-number"])
+    );
+    addField("publisher", firstCrossrefValue(work.publisher));
+    addField(
+        "address",
+        firstCrossrefValue(work["publisher-location"]) ||
+            firstCrossrefValue(work["publisher-place"])
+    );
+    addField("edition", firstCrossrefValue(work["edition-number"]));
+    addField("institution", crossrefNames(work.institution));
+    addField("organization", crossrefNames(work.organization));
+    addField("school", type === "mastersthesis" || type === "phdthesis"
+        ? crossrefNames(work.institution) || firstCrossrefValue(work.publisher)
+        : "");
+    addField("type", type === "techreport"
+        ? firstCrossrefValue(work["report-type"])
+        : type === "mastersthesis" || type === "phdthesis"
+            ? firstCrossrefValue(work["dissertation-type"]) ||
+                firstCrossrefValue(work.degree)
+            : "");
+    addField("isbn", crossrefList(work.ISBN));
+    addField("issn", crossrefList(work.ISSN));
+    addField("doi", doiValue);
+    addField("url", firstCrossrefValue(work.URL) || `https://doi.org/${doiValue}`);
+    addField("keywords", crossrefList(work.subject));
+    addField("language", firstCrossrefValue(work.language));
+    addField("note", firstCrossrefValue(work.note));
+
+    if (type !== "misc" && !validateBibtexEntry({ type, fields })) {
+        type = "misc";
+    }
+
+    const referenceAuthor = fields.author || fields.editor || "";
+    const numericYear = Number(year);
+
+    return {
+        type,
+        fields,
+        author: referenceAuthor,
+        title,
+        year: Number.isInteger(numericYear) ? numericYear : year
+    };
+}
+
+function firstCrossrefValue(value) {
+    if (Array.isArray(value)) {
+        return firstCrossrefValue(value[0]);
+    }
+    if (typeof value === "string" || typeof value === "number") {
+        return String(value).trim();
+    }
+    if (value && typeof value === "object" && typeof value.name === "string") {
+        return value.name.trim();
+    }
+    return "";
+}
+
+function formatCrossrefContributors(people) {
+    if (!Array.isArray(people)) {
+        return "";
+    }
+
+    return people.map(person => {
+        if (person.family && person.given) {
+            return `${person.family}, ${person.given}`;
+        }
+        return person.family || person.given || person.name || "";
+    }).filter(Boolean).join(" and ");
+}
+
+function crossrefNames(values) {
+    if (!Array.isArray(values)) {
+        return firstCrossrefValue(values);
+    }
+    return values.map(value =>
+        firstCrossrefValue(value && typeof value === "object" ? value.name : value)
+    ).filter(Boolean).join("; ");
+}
+
+function crossrefList(values) {
+    if (!Array.isArray(values)) {
+        return firstCrossrefValue(values);
+    }
+    return values.map(firstCrossrefValue).filter(Boolean).join("; ");
 }

@@ -9,7 +9,10 @@ import {
     ensureReferenceIds,
     updateReference,
     formatReference,
+    formatReferenceParts,
     createBibtex,
+    BIBTEX_ENTRY_TYPES,
+    validateBibtexEntry,
     filterReferences,
     extractPublicationDoi,
     fetchReferenceByDoi
@@ -188,6 +191,193 @@ test("Reference is formatted in APA 7 style", () => {
         }),
         "Matti Meikalainen. (2024). JavaScript."
     );
+});
+
+test("Article citations include BibTeX metadata with APA punctuation and emphasis", () => {
+    const article = {
+        type: "article",
+        fields: {
+            author: "A. Author",
+            title: "Article title",
+            journal: "Journal of Examples",
+            year: "2024",
+            volume: "12",
+            number: "3",
+            pages: "10--20",
+            note: "Revised edition",
+            key: "author2024",
+            doi: "10.1000/example",
+            url: "https://example.test/article"
+        }
+    };
+
+    assert.equal(
+        formatReference(article),
+        "A. Author. (2024). Article title. Journal of Examples, 12(3), 10–20. Revised edition. https://doi.org/10.1000/example"
+    );
+    assert.ok(!formatReference(article).includes("Lisätiedot"));
+    assert.equal(
+        formatReference({
+            type: "misc",
+            fields: {
+                author: "A. Author",
+                title: "Web source",
+                year: "2024",
+                url: "https://example.test/source"
+            }
+        }),
+        "A. Author. (2024). Web source. https://example.test/source"
+    );
+    assert.deepEqual(
+        formatReferenceParts(article)
+            .filter(part => part.italic)
+            .map(part => part.text),
+        ["Journal of Examples", ", 12"]
+    );
+});
+
+test("Book citations include editor, edition, publisher, and remaining BibTeX metadata", () => {
+    const book = {
+        type: "book",
+        fields: {
+            editor: "Ada Editor and Bob Editor",
+            title: "Complete Book",
+            year: "2024",
+            edition: "2nd",
+            volume: "4",
+            publisher: "Example Press",
+            address: "Helsinki",
+            key: "complete-book"
+        }
+    };
+
+    assert.equal(
+        formatReference(book),
+        "Ada Editor and Bob Editor (Eds.). (2024). Complete Book (2nd ed., Vol. 4). Example Press (Helsinki)."
+    );
+    assert.ok(
+        formatReferenceParts(book).some(part =>
+            part.italic && part.text === "Complete Book"
+        )
+    );
+});
+
+test("Formatted references omit details appendices for every BibTeX type", () => {
+    for (const [type, schema] of Object.entries(BIBTEX_ENTRY_TYPES)) {
+        const names = new Set([
+            ...schema.required,
+            ...schema.requiredGroups.flat(),
+            ...schema.optional
+        ]);
+        const fields = Object.fromEntries(
+            [...names].map(name => [name, `value${name}`])
+        );
+        const citation = formatReference({ type, fields });
+
+        assert.ok(!citation.includes("Lisätiedot"));
+        assert.ok(!citation.includes("valuekey"));
+        assert.ok(!citation.includes("valuecrossref"));
+    }
+});
+
+test("BibTeX types expose the standard entry kinds and their documented fields", () => {
+    assert.deepEqual(Object.keys(BIBTEX_ENTRY_TYPES).sort(), [
+        "article",
+        "book",
+        "booklet",
+        "conference",
+        "inbook",
+        "incollection",
+        "inproceedings",
+        "manual",
+        "mastersthesis",
+        "misc",
+        "phdthesis",
+        "proceedings",
+        "techreport",
+        "unpublished"
+    ]);
+    assert.deepEqual(BIBTEX_ENTRY_TYPES.article.required, [
+        "author",
+        "title",
+        "journal",
+        "year"
+    ]);
+    assert.ok(BIBTEX_ENTRY_TYPES.article.optional.includes("pages"));
+    assert.ok(BIBTEX_ENTRY_TYPES.inbook.optional.includes("booktitle"));
+    assert.ok(BIBTEX_ENTRY_TYPES.incollection.optional.includes("editor"));
+});
+
+test("BibTeX entry validation requires type-specific fields and alternatives", () => {
+    assert.equal(validateBibtexEntry({
+        type: "article",
+        fields: { author: "A", title: "T", journal: "", year: "2024" }
+    }), false);
+    assert.equal(validateBibtexEntry({
+        type: "article",
+        fields: { author: "A", title: "T", journal: "J", year: "2024" }
+    }), true);
+    assert.equal(validateBibtexEntry({
+        type: "book",
+        fields: { editor: "E", title: "T", publisher: "P", year: "2024" }
+    }), true);
+    assert.equal(validateBibtexEntry({
+        type: "book",
+        fields: { title: "T", publisher: "P", year: "2024" }
+    }), false);
+    assert.equal(validateBibtexEntry({
+        type: "inbook",
+        fields: { author: "A", title: "T", publisher: "P", year: "2024" }
+    }), false);
+});
+
+test("BibTeX export preserves selected type and optional fields", () => {
+    assert.equal(createBibtex([{
+        type: "article",
+        fields: {
+            author: "Ada Lovelace",
+            title: "Computing",
+            journal: "Notes",
+            year: "1843",
+            pages: "1--10"
+        }
+    }]), `@article{Ada-Lovelace-1843-1,
+  author = {Ada Lovelace},
+  title = {Computing},
+  journal = {Notes},
+  year = {1843},
+  pages = {1--10}
+}`);
+});
+
+test("BibTeX references can be added and updated without losing their type or fields", () => {
+    const references = [];
+    const article = {
+        type: "article",
+        fields: {
+            author: "Ada Lovelace",
+            title: "Computing",
+            journal: "Notes",
+            year: "1843"
+        }
+    };
+
+    assert.equal(addReference(references, article), true);
+    assert.equal(references[0].type, "article");
+    assert.equal(references[0].fields.journal, "Notes");
+    assert.equal(addReference(references, article), false);
+    assert.equal(updateReference(references, references[0].id, {
+        type: "inproceedings",
+        fields: {
+            author: "Ada Lovelace",
+            title: "Computing",
+            booktitle: "Proceedings",
+            year: "1843",
+            pages: "1--10"
+        }
+    }), true);
+    assert.equal(references[0].type, "inproceedings");
+    assert.equal(references[0].fields.pages, "1--10");
 });
 
 
@@ -503,14 +693,25 @@ test("DOI metadata is converted into a reference", async () => {
         ok: true,
         json: async () => ({
             message: {
+                type: "journal-article",
                 title: ["Example publication"],
+                subtitle: ["with metadata"],
                 author: [
                     { given: "Ada", family: "Lovelace" },
                     { given: "Alan", family: "Turing" }
                 ],
                 "published-print": {
                     "date-parts": [[2013, 1, 1]]
-                }
+                },
+                "container-title": ["Example Journal"],
+                volume: "12",
+                issue: "3",
+                page: "10--20",
+                publisher: "Example Publisher",
+                "publisher-location": "Helsinki",
+                ISSN: ["1234-5678"],
+                DOI: "10.1145/2380552.2380613",
+                URL: "https://example.test/article"
             }
         })
     });
@@ -521,10 +722,59 @@ test("DOI metadata is converted into a reference", async () => {
     );
 
     assert.deepEqual(result, {
-        author: "Lovelace, Ada; Turing, Alan",
-        title: "Example publication",
-        year: "2013"
+        type: "article",
+        fields: {
+            author: "Lovelace, Ada and Turing, Alan",
+            title: "Example publication: with metadata",
+            year: "2013",
+            month: "jan",
+            journal: "Example Journal",
+            volume: "12",
+            number: "3",
+            pages: "10--20",
+            publisher: "Example Publisher",
+            address: "Helsinki",
+            issn: "1234-5678",
+            doi: "10.1145/2380552.2380613",
+            url: "https://example.test/article"
+        },
+        author: "Lovelace, Ada and Turing, Alan",
+        title: "Example publication: with metadata",
+        year: 2013
     });
+
+    const references = [];
+    assert.equal(addReference(references, result), true);
+    assert.equal(references[0].type, "article");
+    assert.equal(references[0].fields.doi, "10.1145/2380552.2380613");
+    assert.ok(createBibtex(references).includes(
+        "url = {https://example.test/article}"
+    ));
+});
+
+test("DOI book chapters retain their container and map to incollection", async () => {
+    const fakeFetch = async () => ({
+        ok: true,
+        json: async () => ({
+            message: {
+                type: "book-chapter",
+                title: ["Chapter title"],
+                author: [{ given: "Ada", family: "Lovelace" }],
+                editor: [{ given: "Grace", family: "Hopper" }],
+                "container-title": ["Collected Works"],
+                publisher: "Example Press",
+                issued: { "date-parts": [[2024]] },
+                DOI: "10.1000/chapter"
+            }
+        })
+    });
+
+    const result = await fetchReferenceByDoi("10.1000/chapter", fakeFetch);
+
+    assert.equal(result.type, "incollection");
+    assert.equal(result.fields.booktitle, "Collected Works");
+    assert.equal(result.fields.editor, "Hopper, Grace");
+    assert.equal(result.fields.url, "https://doi.org/10.1000/chapter");
 });
 
 test("Invalid DOI is rejected", async () => {
