@@ -21,6 +21,8 @@ const submitButton = document.querySelector("#reference-form > button");
 const message = document.querySelector("#message");
 const referenceList = document.querySelector("#reference-list");
 const filterResult = document.querySelector("#filter-result");
+const filterForm = document.querySelector("#filter-form");
+const clearFilterButton = document.querySelector("#clear-filter");
 const emptyMessage = document.querySelector("#empty-reference-message");
 const editButton = document.querySelector("#edit");
 const exportButton = document.querySelector("#export-bibtex");
@@ -37,7 +39,6 @@ const confirmDeleteButton = document.querySelector("#confirm-delete-button");
 
 let editModeOn = false;
 let editingReferenceId = null;
-let filterModeOn = false;
 let appliedFilter = null;
 let saveFeedbackTimeout;
 let pendingDeleteResolve = null;
@@ -47,10 +48,6 @@ let references = [];
 
 function getFieldInput(name) {
     return form.elements.namedItem(name);
-}
-
-function getFieldValue(name) {
-    return getFieldInput(name)?.value || "";
 }
 
 function renderBibtexFields(initialValues = null, includeAdditionalFields = false) {
@@ -95,7 +92,7 @@ function renderBibtexFields(initialValues = null, includeAdditionalFields = fals
         input.id = fieldName;
         input.name = fieldName;
         input.type = "text";
-        input.required = isRequired && !filterModeOn;
+        input.required = isRequired;
         input.value = values[fieldName] ?? (fieldName === "year" ? "2000" : "");
         input.defaultValue = fieldName === "year" ? "2000" : "";
 
@@ -121,10 +118,10 @@ function focusFirstBibtexField() {
     firstField?.focus();
 }
 
-function setBibtexFieldRequirements(isFiltering = filterModeOn) {
+function setBibtexFieldRequirements() {
     const schema = BIBTEX_ENTRY_TYPES[typeSelect.value];
     for (const input of fieldsContainer.querySelectorAll("input")) {
-        input.required = !isFiltering && schema.required.includes(input.name);
+        input.required = schema.required.includes(input.name);
     }
 }
 
@@ -154,7 +151,7 @@ if (ensureReferenceIds(references)) {
 }
 
 /**
- * Updates button labels and disabled states so only one mode is active at a time.
+ * Updates button labels and disabled states for reference editing and filtering.
  *
  * @returns {void}
  */
@@ -162,11 +159,10 @@ function syncModeButtons() {
     editButton.textContent = editModeOn
         ? "Pois muokkaustilasta"
         : "Muokkaa viitteitä";
-    filterButton.textContent = filterModeOn
-        ? "Pois suodatustilasta"
-        : "Suodata viitteitä";
+    filterButton.textContent = filterForm.hidden
+        ? "Suodata viitteitä"
+        : "Piilota suodattimet";
 
-    editButton.disabled = filterModeOn;
     filterButton.disabled = editModeOn;
 }
 
@@ -179,13 +175,13 @@ function renderReferences(referencesToRender = references, newReferenceId = null
     referenceList.replaceChildren();
     syncModeButtons();
 
-    const visibleReferences = appliedFilter
+    const visibleReferences = appliedFilter && !editModeOn
         ? filterReferences(referencesToRender, appliedFilter.author, appliedFilter.title, appliedFilter.year)
         : referencesToRender;
-    filterResult.textContent = appliedFilter
-        ? `${visibleReferences.length} / ${references.length} viitettä`
+    filterResult.textContent = appliedFilter && !editModeOn
+        ? `${visibleReferences.length} / ${referencesToRender.length} viitettä`
         : "";
-    filterResult.hidden = !appliedFilter;
+    filterResult.hidden = !appliedFilter || editModeOn;
 
     const sortedReferences = [...visibleReferences].sort((first, second) =>
         (first.author || "").localeCompare(second.author || "", "fi")
@@ -215,6 +211,8 @@ function renderReferences(referencesToRender = references, newReferenceId = null
 function renderReferencesEditMode(newReferenceId = null) {
     referenceList.replaceChildren();
     syncModeButtons();
+    filterResult.textContent = "";
+    filterResult.hidden = true;
 
     const sortedReferences = [...references].sort((first, second) =>
         (first.author || "").localeCompare(second.author || "", "fi")
@@ -260,6 +258,9 @@ function renderReferencesEditMode(newReferenceId = null) {
     }
 
     emptyMessage.hidden = sortedReferences.length !== 0;
+    if (sortedReferences.length === 0) {
+        emptyMessage.textContent = "Tallennettuja viitteitä ei ole.";
+    }
 }
 
 /**
@@ -271,7 +272,6 @@ function renderReferencesEditMode(newReferenceId = null) {
  */
 function setFormMode(isEditing, reference = null, shouldResetForm = false) {
     editor.classList.toggle("edit-mode", Boolean(isEditing));
-    editor.classList.toggle("filter-mode", false);
     typeSelect.disabled = false;
 
     if (isEditing && reference) {
@@ -284,7 +284,7 @@ function setFormMode(isEditing, reference = null, shouldResetForm = false) {
             title: reference.title || "",
             year: reference.year || ""
         }, true);
-        setBibtexFieldRequirements(false);
+        setBibtexFieldRequirements();
         formHeader.textContent = "Muokkaa viitettä";
         submitButton.textContent = "Tallenna muutokset";
         return;
@@ -299,34 +299,7 @@ function setFormMode(isEditing, reference = null, shouldResetForm = false) {
     } else {
         renderBibtexFields({});
     }
-    setBibtexFieldRequirements(false);
-}
-
-/**
- * Updates the reference form state for filtering references.
- *
- * @param {boolean} isFiltering
- * @returns {void}
- */
-function setFilterMode(isFiltering) {
-    filterModeOn = isFiltering;
-    typeSelect.disabled = isFiltering;
-    setBibtexFieldRequirements(isFiltering);
-    syncModeButtons();
-
-    editor.classList.toggle("filter-mode", Boolean(isFiltering));
-    editor.classList.toggle("edit-mode", false);
-
-    if (isFiltering) {
-        for (const input of fieldsContainer.querySelectorAll("input")) {
-            input.value = "";
-        }
-        formHeader.textContent = "Suodata viitteitä";
-        submitButton.textContent = "Suodata";
-        return;
-    }
-
-    exitToNewReferenceMode();
+    setBibtexFieldRequirements();
 }
 
 function getBibtexEntryFromForm() {
@@ -341,19 +314,6 @@ function getBibtexEntryFromForm() {
         type: typeSelect.value,
         fields
     };
-}
-
-/**
- * Resets back to normal "Uusi viite" mode from any active mode.
- *
- * @returns {void}
- */
-function exitToNewReferenceMode() {
-    editModeOn = false;
-    filterModeOn = false;
-    appliedFilter = null;
-    setFormMode(false, null, false);
-    renderReferences();
 }
 
 /**
@@ -426,23 +386,13 @@ typeSelect.addEventListener("change", () => {
 form.addEventListener("reset", () => {
     queueMicrotask(() => {
         renderBibtexFields({});
-        setBibtexFieldRequirements(filterModeOn);
+        setBibtexFieldRequirements();
         focusFirstBibtexField();
     });
 });
 
 form.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (filterModeOn) {
-        appliedFilter = {
-            author: getFieldValue("author") || getFieldValue("editor"),
-            title: getFieldValue("title") || getFieldValue("booktitle"),
-            year: getFieldValue("year")
-        };
-        renderReferences();
-        return;
-    }
-
     const reference = getBibtexEntryFromForm();
     if (!validateBibtexEntry(reference)) {
         const schema = BIBTEX_ENTRY_TYPES[reference.type];
@@ -497,17 +447,14 @@ form.addEventListener("submit", (event) => {
 
 editButton.addEventListener("click", (event) => {
     event.preventDefault();
-    if (filterModeOn) {
-        return;
-    }
 
     if (!editModeOn) {
         editModeOn = true;
-        setBibtexFieldRequirements(false);
+        filterForm.hidden = true;
+        setBibtexFieldRequirements();
         formHeader.textContent = "Muokkaa viitettä";
         submitButton.textContent = "Tallenna muutokset";
         editor.classList.add("edit-mode");
-        editor.classList.remove("filter-mode");
         renderReferencesEditMode();
         return;
     }
@@ -519,16 +466,32 @@ editButton.addEventListener("click", (event) => {
 });
 
 filterButton.addEventListener("click", () => {
-    if (editModeOn) {
-        return;
-    }
+    filterForm.hidden = !filterForm.hidden;
+    syncModeButtons();
+});
 
-    if (!filterModeOn) {
-        setFilterMode(true);
-        return;
-    }
+function applyCurrentFilter() {
+    const nextFilter = {
+        author: filterForm.elements.namedItem("author").value,
+        title: filterForm.elements.namedItem("title").value,
+        year: filterForm.elements.namedItem("year").value
+    };
+    appliedFilter = Object.values(nextFilter).some(value => value.trim())
+        ? nextFilter
+        : null;
+    renderReferences();
+}
 
-    setFilterMode(false);
+filterForm.addEventListener("input", applyCurrentFilter);
+filterForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    applyCurrentFilter();
+});
+
+clearFilterButton.addEventListener("click", () => {
+    filterForm.reset();
+    applyCurrentFilter();
+    filterForm.elements.namedItem("author").focus();
 });
 
 exportButton.addEventListener("click", () => {

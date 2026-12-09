@@ -88,6 +88,60 @@ a:visited {
   gap: 0.35rem;
 }
 
+#filter-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  align-items: end;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  padding: 1rem;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 0.5rem;
+}
+
+#filter-form[hidden] {
+  display: none;
+}
+
+#filter-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+#filter-form input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.55rem 0.65rem;
+  font: inherit;
+  font-weight: 400;
+  color: var(--text-main);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+
+#filter-form input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+}
+
+#clear-filter {
+  padding: 0.55rem 0.75rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-muted);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
 #publication-link-form,
 #doi-form {
   display: flex;
@@ -236,11 +290,6 @@ a:visited {
 #reference-editor.edit-mode {
   background-color: #fef9c3;
   border-color: #eab308;
-}
-
-#reference-editor.filter-mode {
-  background-color: #eff6ff;
-  border-color: #3b82f6;
 }
 
 #buttons {

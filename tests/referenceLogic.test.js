@@ -679,6 +679,38 @@ test("Reference filtering is case-insensitive", () => {
     assert.equal(result[0].author, "Matti Meikäläinen");
 });
 
+test("Reference filtering searches BibTeX author and title aliases", () => {
+    const references = [
+        {
+            author: "",
+            title: "Conference paper",
+            year: 2024,
+            fields: { editor: "Liisa Virtanen", booktitle: "JavaScript Conference" }
+        },
+        {
+            author: "Matti Meikäläinen",
+            title: "JavaScript Basics",
+            year: 2024
+        }
+    ];
+
+    const result = filterReferences(references, "liisa virtanen", "conference javascript", "");
+
+    assert.deepEqual(result, [references[0]]);
+});
+
+test("Reference filtering handles missing fields and ignores Finnish diacritics", () => {
+    const references = [
+        { fields: { author: "Matti Meikäläinen", title: "JavaScript Basics", year: "2024" } },
+        { author: null, title: null, year: null },
+        {}
+    ];
+
+    const result = filterReferences(references, "meikalainen matti", "javascript", "2024");
+
+    assert.deepEqual(result, [references[0]]);
+});
+
 
 test("DOI is extracted from a valid ACM URL", () => {
     assert.equal(

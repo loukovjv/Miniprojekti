@@ -640,14 +640,40 @@ export function formatReferenceParts(reference) {
  * @returns {Reference[]}
  */
 export function filterReferences(references, author, title, year) {
-    return references.filter(reference =>
-        reference.author.toLowerCase().includes(author.trim().toLowerCase()) &&
-        reference.title.toLowerCase().includes(title.trim().toLowerCase()) &&
-        (
-            year.trim() === "" ||
-            String(reference.year) === year.trim()
-        )
-    );
+    const normalize = value => String(value ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLocaleLowerCase("fi");
+    const authorTerms = normalize(author).trim().split(/\s+/).filter(Boolean);
+    const titleTerms = normalize(title).trim().split(/\s+/).filter(Boolean);
+    const matchesTerms = (value, terms) => {
+        const searchableText = normalize(value);
+        return terms.every(term => searchableText.includes(term));
+    };
+    const filterYear = String(year ?? "").trim();
+
+    return references.filter(reference => {
+        const fields = reference?.fields || {};
+        const authorFields = [
+            reference?.author,
+            reference?.editor,
+            fields.author,
+            fields.editor
+        ].filter(value => value != null).join(" ");
+        const titleFields = [
+            reference?.title,
+            reference?.booktitle,
+            fields.title,
+            fields.booktitle
+        ].filter(value => value != null).join(" ");
+        const years = [reference?.year, fields.year]
+            .filter(value => value != null)
+            .map(value => String(value).trim());
+
+        return matchesTerms(authorFields, authorTerms) &&
+            matchesTerms(titleFields, titleTerms) &&
+            (!filterYear || years.includes(filterYear));
+    });
 }
 
 

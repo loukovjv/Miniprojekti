@@ -86,6 +86,21 @@
           <button id="filter">Suodata viitteitä</button>
           <button id="export-bibtex" type="button">Export</button>
         </div>
+        <form id="filter-form" role="search" aria-label="Suodata viitteitä" hidden>
+          <label for="filter-author">
+            Tekijä tai toimittaja
+            <input id="filter-author" name="author" type="search" autocomplete="off" />
+          </label>
+          <label for="filter-title">
+            Otsikko tai kokoelma
+            <input id="filter-title" name="title" type="search" autocomplete="off" />
+          </label>
+          <label for="filter-year">
+            Julkaisuvuosi
+            <input id="filter-year" name="year" type="search" inputmode="numeric" autocomplete="off" />
+          </label>
+          <button id="clear-filter" type="button">Tyhjennä suodatus</button>
+        </form>
         <p id="filter-result" role="status" hidden></p>
         <p id="empty-reference-message">Tallennettuja viitteitä ei ole.</p>
         <ul id="reference-list"></ul>
