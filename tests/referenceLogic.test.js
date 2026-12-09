@@ -10,6 +10,8 @@ import {
     updateReference,
     formatReference,
     createBibtex,
+    BIBTEX_ENTRY_TYPES,
+    validateBibtexEntry,
     filterReferences,
     extractPublicationDoi,
     fetchReferenceByDoi
@@ -188,6 +190,106 @@ test("Reference is formatted in APA 7 style", () => {
         }),
         "Matti Meikalainen. (2024). JavaScript."
     );
+});
+
+test("BibTeX types expose the standard entry kinds and their documented fields", () => {
+    assert.deepEqual(Object.keys(BIBTEX_ENTRY_TYPES).sort(), [
+        "article",
+        "book",
+        "booklet",
+        "conference",
+        "inbook",
+        "incollection",
+        "inproceedings",
+        "manual",
+        "mastersthesis",
+        "misc",
+        "phdthesis",
+        "proceedings",
+        "techreport",
+        "unpublished"
+    ]);
+    assert.deepEqual(BIBTEX_ENTRY_TYPES.article.required, [
+        "author",
+        "title",
+        "journal",
+        "year"
+    ]);
+    assert.ok(BIBTEX_ENTRY_TYPES.article.optional.includes("pages"));
+    assert.ok(BIBTEX_ENTRY_TYPES.inbook.optional.includes("booktitle"));
+    assert.ok(BIBTEX_ENTRY_TYPES.incollection.optional.includes("editor"));
+});
+
+test("BibTeX entry validation requires type-specific fields and alternatives", () => {
+    assert.equal(validateBibtexEntry({
+        type: "article",
+        fields: { author: "A", title: "T", journal: "", year: "2024" }
+    }), false);
+    assert.equal(validateBibtexEntry({
+        type: "article",
+        fields: { author: "A", title: "T", journal: "J", year: "2024" }
+    }), true);
+    assert.equal(validateBibtexEntry({
+        type: "book",
+        fields: { editor: "E", title: "T", publisher: "P", year: "2024" }
+    }), true);
+    assert.equal(validateBibtexEntry({
+        type: "book",
+        fields: { title: "T", publisher: "P", year: "2024" }
+    }), false);
+    assert.equal(validateBibtexEntry({
+        type: "inbook",
+        fields: { author: "A", title: "T", publisher: "P", year: "2024" }
+    }), false);
+});
+
+test("BibTeX export preserves selected type and optional fields", () => {
+    assert.equal(createBibtex([{
+        type: "article",
+        fields: {
+            author: "Ada Lovelace",
+            title: "Computing",
+            journal: "Notes",
+            year: "1843",
+            pages: "1--10"
+        }
+    }]), `@article{Ada-Lovelace-1843-1,
+  author = {Ada Lovelace},
+  title = {Computing},
+  journal = {Notes},
+  year = {1843},
+  pages = {1--10}
+}`);
+});
+
+test("BibTeX references can be added and updated without losing their type or fields", () => {
+    const references = [];
+    const article = {
+        type: "article",
+        fields: {
+            author: "Ada Lovelace",
+            title: "Computing",
+            journal: "Notes",
+            year: "1843"
+        }
+    };
+
+    assert.equal(addReference(references, article), true);
+    assert.equal(references[0].type, "article");
+    assert.equal(references[0].fields.journal, "Notes");
+    assert.equal(addReference(references, article), false);
+    assert.equal(updateReference(references, references[0].id, {
+        type: "inproceedings",
+        fields: {
+            author: "Ada Lovelace",
+            title: "Computing",
+            booktitle: "Proceedings",
+            year: "1843",
+            pages: "1--10"
+        }
+    }), true);
+    assert.equal(references[0].type, "inproceedings");
+    assert.equal(references[0].fields.pages, "1--10");
 });
 
 

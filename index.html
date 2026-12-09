@@ -16,38 +16,28 @@
 
           <form id="reference-form" aria-label="Lisää viite">
             <p>
-              <label for="author">Tekijä</label>
-              <input
-                id="author"
-                name="author"
-                type="text"
-                required
-              />
+              <label for="bibtex-type">BibTeX-tyyppi</label>
+              <select id="bibtex-type" name="bibtexType">
+                <option value="article">@article</option>
+                <option value="book">@book</option>
+                <option value="booklet">@booklet</option>
+                <option value="conference">@conference</option>
+                <option value="inbook">@inbook</option>
+                <option value="incollection">@incollection</option>
+                <option value="inproceedings">@inproceedings</option>
+                <option value="manual">@manual</option>
+                <option value="mastersthesis">@mastersthesis</option>
+                <option value="misc" selected>@misc</option>
+                <option value="phdthesis">@phdthesis</option>
+                <option value="proceedings">@proceedings</option>
+                <option value="techreport">@techreport</option>
+                <option value="unpublished">@unpublished</option>
+              </select>
             </p>
-
-            <p>
-              <label for="title">Otsikko</label>
-              <input
-                id="title"
-                name="title"
-                type="text"
-                required
-              />
+            <p id="required-fields-hint">
+              * Pakollinen kenttä. Kun kentät ovat vaihtoehtoisia, riittää että täytät yhden niistä.
             </p>
-
-            <p>
-              <label for="year">Julkaisuvuosi</label>
-              <input
-                id="year"
-                name="year"
-                type="number"
-                min="1"
-                value="2000"
-                max="9999"
-                step="1"
-                required
-              />
-            </p>
+            <div id="bibtex-fields" aria-live="polite"></div>
 
             <button type="submit">Tallenna viite</button>
             <button type="reset">Tyhjennä</button>

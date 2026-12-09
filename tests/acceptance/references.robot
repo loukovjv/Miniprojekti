@@ -29,7 +29,9 @@ Samaa viitettä ei voi tallentaa kahdesti
     Get Element Count    css=#reference-list li    ==    1
 
 Puuttuva tekijä estää tallentamisen
+    Select Options By    css=#bibtex-type    label    @article
     Fill Reference    ${EMPTY}    Ohjelmistotuotannon perusteet    2024
+    Fill Text    css=#journal    Ohjelmistolehti
     Click    css=#reference-form button[type="submit"]
     Get Element Count    css=#reference-list li    ==    0
     Get Element Count    css=#author:invalid    ==    1

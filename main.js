@@ -5,14 +5,16 @@ import {
     createBibtex,
     filterReferences,
     extractPublicationDoi,
-    fetchReferenceByDoi
+    fetchReferenceByDoi,
+    BIBTEX_ENTRY_TYPES,
+    getBibtexFieldLabel,
+    validateBibtexEntry
 } from "./referenceLogic.js";
 
 const editor = document.querySelector("#reference-editor");
 const form = document.querySelector("#reference-form");
-const author = form.elements.namedItem("author");
-const title = form.elements.namedItem("title");
-const year = form.elements.namedItem("year");
+const typeSelect = form.elements.namedItem("bibtexType");
+const fieldsContainer = document.querySelector("#bibtex-fields");
 const formHeader = document.querySelector("#reference-editor > h1");
 const submitButton = document.querySelector("#reference-form > button");
 const message = document.querySelector("#message");
@@ -41,6 +43,84 @@ let pendingDeleteResolve = null;
 
 /** @type {Reference[]} */
 let references = [];
+
+function getFieldInput(name) {
+    return form.elements.namedItem(name);
+}
+
+function getFieldValue(name) {
+    return getFieldInput(name)?.value || "";
+}
+
+function renderBibtexFields(initialValues = null) {
+    const values = initialValues || Object.fromEntries(
+        [...fieldsContainer.querySelectorAll("input")].map(input => [
+            input.name,
+            input.value
+        ])
+    );
+    const schema = BIBTEX_ENTRY_TYPES[typeSelect.value];
+    const groupedFields = schema.requiredGroups.flat();
+    const fieldNames = [
+        ...new Set([
+            ...schema.required,
+            ...groupedFields,
+            ...schema.optional
+        ])
+    ];
+
+    fieldsContainer.replaceChildren();
+
+    if (schema.requiredGroups.length > 0) {
+        const groupHint = document.createElement("p");
+        groupHint.className = "field-requirement-hint";
+        groupHint.textContent = `Pakolliset vaihtoehdot: ${schema.requiredGroups
+            .map(group => group.map(field => getBibtexFieldLabel(field)).join(" tai "))
+            .join("; ")}.`;
+        fieldsContainer.append(groupHint);
+    }
+
+    for (const fieldName of fieldNames) {
+        const wrapper = document.createElement("p");
+        const label = document.createElement("label");
+        const input = document.createElement("input");
+        const isRequired = schema.required.includes(fieldName);
+
+        input.id = fieldName;
+        input.name = fieldName;
+        input.type = "text";
+        input.required = isRequired && !filterModeOn;
+        input.value = values[fieldName] ?? (fieldName === "year" ? "2000" : "");
+        input.defaultValue = fieldName === "year" ? "2000" : "";
+
+        label.htmlFor = fieldName;
+        label.append(
+            document.createTextNode(`${getBibtexFieldLabel(fieldName)} (${fieldName})`)
+        );
+        if (isRequired) {
+            const marker = document.createElement("span");
+            marker.className = "required-marker";
+            marker.textContent = " *";
+            label.append(marker);
+        }
+
+        wrapper.append(label, input);
+        fieldsContainer.append(wrapper);
+    }
+}
+
+function focusFirstBibtexField() {
+    const firstField = getFieldInput("author") ||
+        fieldsContainer.querySelector("input");
+    firstField?.focus();
+}
+
+function setBibtexFieldRequirements(isFiltering = filterModeOn) {
+    const schema = BIBTEX_ENTRY_TYPES[typeSelect.value];
+    for (const input of fieldsContainer.querySelectorAll("input")) {
+        input.required = !isFiltering && schema.required.includes(input.name);
+    }
+}
 
 try {
     references = JSON.parse(localStorage.getItem("references") || "[]");
@@ -90,18 +170,21 @@ function renderReferences(referencesToRender = references, newReferenceId = null
     filterResult.hidden = !appliedFilter;
 
     const sortedReferences = [...visibleReferences].sort((first, second) =>
-        first.author.localeCompare(second.author, "fi")
+        (first.author || "").localeCompare(second.author || "", "fi")
     );
 
     for (const reference of sortedReferences) {
         const item = document.createElement("li");
-        const authorText = document.createTextNode(
-            `${reference.author}. (${reference.year}). `
-        );
+        const authorText = document.createTextNode(reference.author
+            ? `${reference.author}. `
+            : "");
         const titleText = document.createElement("em");
-        titleText.textContent = reference.title;
+        titleText.textContent = reference.title || reference.type || "misc";
 
         item.classList.toggle("new-reference", reference.id === newReferenceId);
+        if (reference.year) {
+            authorText.textContent += `(${reference.year}). `;
+        }
         item.append(authorText, titleText, ".");
         referenceList.append(item);
     }
@@ -125,7 +208,7 @@ function renderReferencesEditMode(newReferenceId = null) {
     syncModeButtons();
 
     const sortedReferences = [...references].sort((first, second) =>
-        first.author.localeCompare(second.author, "fi")
+        (first.author || "").localeCompare(second.author || "", "fi")
     );
 
     for (const reference of sortedReferences) {
@@ -135,12 +218,15 @@ function renderReferencesEditMode(newReferenceId = null) {
 
         const link = document.createElement("a");
         link.href = "#";
-        const authorText = document.createTextNode(
-            `${reference.author}. (${reference.year}). `
-        );
+        const authorText = document.createTextNode(reference.author
+            ? `${reference.author}. `
+            : "");
         const titleText = document.createElement("em");
-        titleText.textContent = reference.title;
+        titleText.textContent = reference.title || reference.type || "misc";
 
+        if (reference.year) {
+            authorText.textContent += `(${reference.year}). `;
+        }
         link.append(authorText, titleText, ".");
         link.addEventListener("click", (event) => {
             event.preventDefault();
@@ -184,17 +270,20 @@ function renderReferencesEditMode(newReferenceId = null) {
  * @returns {void}
  */
 function setFormMode(isEditing, reference = null, shouldResetForm = false) {
-    author.required = true;
-    title.required = true;
-    year.required = true;
-
     editor.classList.toggle("edit-mode", Boolean(isEditing));
     editor.classList.toggle("filter-mode", false);
+    typeSelect.disabled = false;
 
     if (isEditing && reference) {
-        author.value = reference.author;
-        title.value = reference.title;
-        year.value = reference.year;
+        typeSelect.value = BIBTEX_ENTRY_TYPES[reference.type]
+            ? reference.type
+            : "misc";
+        renderBibtexFields(reference.fields || {
+            author: reference.author || "",
+            title: reference.title || "",
+            year: reference.year || ""
+        });
+        setBibtexFieldRequirements(false);
         editingReferenceId = reference.id;
         formHeader.textContent = "Muokkaa viitettä";
         submitButton.textContent = "Tallenna muutokset";
@@ -208,10 +297,9 @@ function setFormMode(isEditing, reference = null, shouldResetForm = false) {
     if (shouldResetForm) {
         form.reset();
     } else {
-        author.value = "";
-        title.value = "";
-        year.value = "2000";
+        renderBibtexFields({});
     }
+    setBibtexFieldRequirements(false);
 }
 
 /**
@@ -222,24 +310,39 @@ function setFormMode(isEditing, reference = null, shouldResetForm = false) {
  */
 function setFilterMode(isFiltering) {
     filterModeOn = isFiltering;
-    author.required = !isFiltering;
-    title.required = !isFiltering;
-    year.required = !isFiltering;
+    typeSelect.disabled = isFiltering;
+    setBibtexFieldRequirements(isFiltering);
     syncModeButtons();
 
     editor.classList.toggle("filter-mode", Boolean(isFiltering));
     editor.classList.toggle("edit-mode", false);
 
     if (isFiltering) {
-        author.value = "";
-        title.value = "";
-        year.value = "";
+        for (const input of fieldsContainer.querySelectorAll("input")) {
+            input.value = "";
+        }
         formHeader.textContent = "Suodata viitteitä";
         submitButton.textContent = "Suodata";
         return;
     }
 
     exitToNewReferenceMode();
+}
+
+function getBibtexEntryFromForm() {
+    const schema = BIBTEX_ENTRY_TYPES[typeSelect.value];
+    const fields = Object.fromEntries(
+        [...new Set([
+            ...schema.required,
+            ...schema.requiredGroups.flat(),
+            ...schema.optional
+        ])].map(field => [field, getFieldValue(field)])
+    );
+
+    return {
+        type: typeSelect.value,
+        fields
+    };
 }
 
 /**
@@ -309,26 +412,24 @@ confirmDeleteDialog.addEventListener("close", () => {
 });
 
 renderReferences();
+renderBibtexFields();
 setFormMode(false);
 
 editor.addEventListener("toggle", () => {
     if (editor.open) {
-        author.focus();
+        focusFirstBibtexField();
     }
+});
+
+typeSelect.addEventListener("change", () => {
+    renderBibtexFields();
 });
 
 form.addEventListener("reset", () => {
     queueMicrotask(() => {
-        if (filterModeOn) {
-            author.value = "";
-            title.value = "";
-            year.value = "";
-        } else {
-            author.value = "";
-            title.value = "";
-            year.value = "2000";
-        }
-        author.focus();
+        renderBibtexFields({});
+        setBibtexFieldRequirements(filterModeOn);
+        focusFirstBibtexField();
     });
 });
 
@@ -336,19 +437,34 @@ form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (filterModeOn) {
         appliedFilter = {
-            author: author.value,
-            title: title.value,
-            year: year.value
+            author: getFieldValue("author") || getFieldValue("editor"),
+            title: getFieldValue("title") || getFieldValue("booktitle"),
+            year: getFieldValue("year")
         };
         renderReferences();
         return;
     }
 
-    const reference = {
-        author: author.value,
-        title: title.value,
-        year: year.value
-    };
+    const reference = getBibtexEntryFromForm();
+    if (!validateBibtexEntry(reference)) {
+        const schema = BIBTEX_ENTRY_TYPES[reference.type];
+        const missingGroup = schema.requiredGroups.find(group =>
+            !group.some(field => reference.fields[field].trim() !== "")
+        );
+        if (missingGroup) {
+            const firstField = getFieldInput(missingGroup[0]);
+            firstField.setCustomValidity(
+                `Täytä vähintään yksi kentistä: ${missingGroup
+                    .map(field => getBibtexFieldLabel(field))
+                    .join(" tai ")}.`
+            );
+            firstField.reportValidity();
+            firstField.setCustomValidity("");
+        }
+        message.textContent =
+            "Täytä kaikki tämän BibTeX-tyypin pakolliset kentät.";
+        return;
+    }
 
     const isEditing = editingReferenceId !== null;
     const saved = isEditing
@@ -389,9 +505,7 @@ editButton.addEventListener("click", (event) => {
 
     if (!editModeOn) {
         editModeOn = true;
-        author.required = true;
-        title.required = true;
-        year.required = true;
+        setBibtexFieldRequirements(false);
         formHeader.textContent = "Muokkaa viitettä";
         submitButton.textContent = "Tallenna muutokset";
         editor.classList.add("edit-mode");

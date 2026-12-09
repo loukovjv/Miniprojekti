@@ -1,5 +1,131 @@
 
 /**
+ * Required and optional fields for the standard BibTeX entry types.
+ * Each requiredGroups group means at least one of its fields must be present.
+ */
+export const BIBTEX_ENTRY_TYPES = {
+    article: {
+        required: ["author", "title", "journal", "year"],
+        requiredGroups: [],
+        optional: ["volume", "number", "pages", "month", "note", "key"]
+    },
+    book: {
+        required: ["title", "publisher", "year"],
+        requiredGroups: [["author", "editor"]],
+        optional: ["volume", "number", "series", "address", "edition", "month", "note", "key"]
+    },
+    booklet: {
+        required: ["title"],
+        requiredGroups: [],
+        optional: ["author", "howpublished", "address", "month", "year", "note", "key"]
+    },
+    conference: {
+        required: ["author", "title", "booktitle", "year"],
+        requiredGroups: [],
+        optional: ["crossref", "editor", "volume", "number", "series", "pages", "address", "month", "organization", "publisher", "note", "key"]
+    },
+    inbook: {
+        required: ["title", "publisher", "year"],
+        requiredGroups: [["author", "editor"], ["chapter", "pages"]],
+        optional: ["volume", "number", "series", "type", "address", "edition", "month", "note", "key", "booktitle"]
+    },
+    incollection: {
+        required: ["author", "title", "booktitle", "publisher", "year"],
+        requiredGroups: [],
+        optional: ["crossref", "editor", "volume", "number", "series", "type", "chapter", "pages", "address", "edition", "month", "note", "key"]
+    },
+    inproceedings: {
+        required: ["author", "title", "booktitle", "year"],
+        requiredGroups: [],
+        optional: ["crossref", "editor", "volume", "number", "series", "pages", "address", "month", "organization", "publisher", "note", "key"]
+    },
+    manual: {
+        required: ["title"],
+        requiredGroups: [],
+        optional: ["author", "organization", "address", "edition", "month", "year", "note", "key"]
+    },
+    mastersthesis: {
+        required: ["author", "title", "school", "year"],
+        requiredGroups: [],
+        optional: ["type", "address", "month", "note", "key"]
+    },
+    misc: {
+        required: [],
+        requiredGroups: [],
+        optional: ["author", "title", "howpublished", "month", "year", "note", "key"]
+    },
+    phdthesis: {
+        required: ["author", "title", "school", "year"],
+        requiredGroups: [],
+        optional: ["type", "address", "month", "note", "key"]
+    },
+    proceedings: {
+        required: ["title", "year"],
+        requiredGroups: [],
+        optional: ["editor", "volume", "number", "series", "address", "month", "organization", "publisher", "note", "key"]
+    },
+    techreport: {
+        required: ["author", "title", "institution", "year"],
+        requiredGroups: [],
+        optional: ["type", "number", "address", "month", "note", "key"]
+    },
+    unpublished: {
+        required: ["author", "title", "note"],
+        requiredGroups: [],
+        optional: ["month", "year", "key"]
+    }
+};
+
+const BIBTEX_FIELD_LABELS = {
+    address: "Julkaisupaikka",
+    author: "Tekijä",
+    booktitle: "Kirjan tai kokoelman nimi",
+    chapter: "Luku",
+    crossref: "Viite toiseen tietueeseen",
+    edition: "Painos",
+    editor: "Toimittaja",
+    howpublished: "Julkaisutapa",
+    institution: "Organisaatio",
+    journal: "Lehti",
+    key: "Lajitteluavain",
+    month: "Kuukausi",
+    note: "Lisätieto",
+    number: "Numero",
+    organization: "Järjestävä organisaatio",
+    pages: "Sivut",
+    publisher: "Julkaisija",
+    school: "Oppilaitos",
+    series: "Sarja",
+    title: "Otsikko",
+    type: "Tyyppi",
+    volume: "Vuosikerta",
+    year: "Julkaisuvuosi"
+};
+
+export function getBibtexFieldLabel(field) {
+    return BIBTEX_FIELD_LABELS[field] || field;
+}
+
+/**
+ * Validates an entry against the required fields for its BibTeX type.
+ *
+ * @param {{type: string, fields: Record<string, string>}} entry
+ * @returns {boolean}
+ */
+export function validateBibtexEntry(entry) {
+    const schema = BIBTEX_ENTRY_TYPES[entry.type];
+    if (!schema || !entry.fields || typeof entry.fields !== "object") {
+        return false;
+    }
+
+    return schema.required.every(field =>
+        String(entry.fields[field] || "").trim() !== ""
+    ) && schema.requiredGroups.every(group =>
+        group.some(field => String(entry.fields[field] || "").trim() !== "")
+    );
+}
+
+/**
  * Checks whether the reference fields contain valid values.
  *
  * @param {string} author
@@ -68,6 +194,56 @@ export function ensureReferenceIds(references) {
     return changed;
 }
 
+function referenceFields(reference) {
+    return reference.fields || {
+        author: reference.author,
+        title: reference.title,
+        year: String(reference.year)
+    };
+}
+
+function normalizedFields(fields) {
+    return JSON.stringify(Object.entries(fields)
+        .filter(([, value]) => String(value).trim() !== "")
+        .sort(([first], [second]) => first.localeCompare(second))
+        .map(([field, value]) => [field, String(value).trim().toLowerCase()]));
+}
+
+function hasCompleteCoreFields(fields) {
+    return Boolean(
+        (fields.author || fields.editor) &&
+        (fields.title || fields.booktitle) &&
+        fields.year
+    );
+}
+
+function isDuplicateEntry(references, fields, type) {
+    const author = fields.author || fields.editor || "";
+    const title = fields.title || fields.booktitle || "";
+    const year = fields.year || "";
+
+    return references.some(reference => {
+        const existingFields = referenceFields(reference);
+        const existingAuthor = existingFields.author || existingFields.editor || "";
+        const existingTitle = existingFields.title || existingFields.booktitle || "";
+        const existingYear = existingFields.year || "";
+
+        if (
+            hasCompleteCoreFields(fields) &&
+            hasCompleteCoreFields(existingFields)
+        ) {
+            return isDuplicate([{
+                author: existingAuthor,
+                title: existingTitle,
+                year: existingYear
+            }], { author, title, year });
+        }
+
+        return (reference.type || "misc") === type &&
+            normalizedFields(existingFields) === normalizedFields(fields);
+    });
+}
+
 /**
  * Validates and adds a reference to the collection.
  *
@@ -76,15 +252,41 @@ export function ensureReferenceIds(references) {
  * @returns {boolean} True when the reference was added.
  */
 export function addReference(references, newReference) {
-    if (!validateReference(
-        newReference.author,
-        newReference.title,
-        newReference.year
-    )) {
-        return false;
+    const hasBibtexFields = newReference.fields &&
+        typeof newReference.type === "string";
+
+    if (hasBibtexFields) {
+        if (
+            !validateBibtexEntry(newReference) ||
+            isDuplicateEntry(references, newReference.fields, newReference.type)
+        ) {
+            return false;
+        }
+
+        const fields = Object.fromEntries(Object.entries(newReference.fields)
+            .map(([field, value]) => [field, String(value).trim()])
+            .filter(([, value]) => value !== ""));
+        const author = fields.author || fields.editor || "";
+        const title = fields.title || fields.booktitle || "";
+        const year = fields.year || "";
+
+        references.push({
+            id: globalThis.crypto.randomUUID(),
+            type: newReference.type,
+            fields,
+            author,
+            title,
+            year: Number.isInteger(Number(year)) && year !== ""
+                ? Number(year)
+                : year
+        });
+        return true;
     }
 
-    if (isDuplicate(references, newReference)) {
+    if (
+        !validateReference(newReference.author, newReference.title, newReference.year) ||
+        isDuplicate(references, newReference)
+    ) {
         return false;
     }
 
@@ -107,22 +309,50 @@ export function addReference(references, newReference) {
  * @returns {boolean} True when the reference was updated.
  */
 export function updateReference(references, id, updatedReference) {
+    const reference = references.find(item => item.id === id);
+    if (!reference) {
+        return false;
+    }
+
+    const otherReferences = references.filter(item => item.id !== id);
+    const hasBibtexFields = updatedReference.fields &&
+        typeof updatedReference.type === "string";
+
+    if (hasBibtexFields) {
+        if (
+            !validateBibtexEntry(updatedReference) ||
+            isDuplicateEntry(otherReferences, updatedReference.fields, updatedReference.type)
+        ) {
+            return false;
+        }
+
+        const fields = Object.fromEntries(Object.entries(updatedReference.fields)
+            .map(([field, value]) => [field, String(value).trim()])
+            .filter(([, value]) => value !== ""));
+        const author = fields.author || fields.editor || "";
+        const title = fields.title || fields.booktitle || "";
+        const year = fields.year || "";
+
+        Object.assign(reference, {
+            type: updatedReference.type,
+            fields,
+            author,
+            title,
+            year: Number.isInteger(Number(year)) && year !== ""
+                ? Number(year)
+                : year
+        });
+        return true;
+    }
+
     if (
         !validateReference(
             updatedReference.author,
             updatedReference.title,
             updatedReference.year
-        )
+        ) ||
+        isDuplicate(otherReferences, updatedReference)
     ) {
-        return false;
-    }
-
-    const reference = references.find(item => item.id === id);
-    const duplicateExists = isDuplicate(
-        references.filter(item => item.id !== id),
-        updatedReference
-    );
-    if (!reference || duplicateExists) {
         return false;
     }
 
@@ -200,16 +430,37 @@ function escapeBibtex(value) {
  */
 export function createBibtex(references) {
     return references.map((reference, index) => {
-        const key = `${reference.author}-${reference.year}-${index + 1}`
+        const fields = reference.fields || {
+            author: reference.author,
+            title: reference.title,
+            year: reference.year
+        };
+        const keySource = fields.author || fields.editor || reference.author ||
+            fields.title || reference.title || "reference";
+        const entryType = BIBTEX_ENTRY_TYPES[reference.type]
+            ? reference.type
+            : "misc";
+        const key = `${keySource}-${fields.year || reference.year || index + 1}-${index + 1}`
             .normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "")
             .replace(/[^a-zA-Z0-9-]/g, "-")
             .replace(/-+/g, "-");
 
-        return `@misc{${key},
+        if (!reference.fields) {
+            return `@misc{${key},
   author = {${escapeBibtex(reference.author)}},
   title = {${escapeBibtex(reference.title)}},
   year = {${escapeBibtex(reference.year)}}
+}`;
+        }
+
+        const bibtexFields = Object.entries(fields)
+            .filter(([, value]) => String(value).trim() !== "")
+            .map(([field, value]) => `  ${field} = {${escapeBibtex(value)}}`)
+            .join(",\n");
+
+        return `@${entryType}{${key},
+${bibtexFields}
 }`;
     }).join("\n\n");
 }
