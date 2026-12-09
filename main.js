@@ -27,12 +27,17 @@ const publicationUrlInput = document.querySelector("#publication-url");
 const publicationMessage = document.querySelector("#publication-message");
 const doiForm = document.querySelector("#doi-form");
 const doiInput = document.querySelector("#doi-input");
+const confirmDeleteDialog = document.querySelector("#confirm-delete-dialog");
+const confirmDeleteMessage = document.querySelector("#confirm-delete-message");
+const cancelDeleteButton = document.querySelector("#cancel-delete-button");
+const confirmDeleteButton = document.querySelector("#confirm-delete-button");
 
 let editModeOn = false;
 let editingReferenceId = null;
 let filterModeOn = false;
 let appliedFilter = null;
 let saveFeedbackTimeout;
+let pendingDeleteResolve = null;
 
 /** @type {Reference[]} */
 let references = [];
@@ -146,7 +151,12 @@ function renderReferencesEditMode(newReferenceId = null) {
         deleteButton.type = "button";
         deleteButton.textContent = "Poista";
         deleteButton.id = "delete";
-        deleteButton.addEventListener("click", () => {
+        deleteButton.addEventListener("click", async () => {
+            const confirmed = await requestDeleteConfirmation(reference);
+            if (!confirmed) {
+                return;
+            }
+
             const index = references.indexOf(reference);
             if (index !== -1) {
                 references.splice(index, 1);
@@ -245,20 +255,79 @@ function exitToNewReferenceMode() {
     renderReferences();
 }
 
+/**
+ * Opens a modal confirmation dialog for deleting a reference.
+ *
+ * @param {Reference} reference
+ * @returns {Promise<boolean>}
+ */
+function requestDeleteConfirmation(reference) {
+    if (!confirmDeleteDialog || typeof confirmDeleteDialog.showModal !== "function") {
+        return Promise.resolve(
+            window.confirm(
+                `Haluatko varmasti poistaa viitteen: ${reference.author} (${reference.year}) — ${reference.title}?`
+            )
+        );
+    }
+
+    if (pendingDeleteResolve) {
+        pendingDeleteResolve(false);
+        pendingDeleteResolve = null;
+    }
+
+    confirmDeleteMessage.textContent =
+        `Haluatko varmasti poistaa viitteen: ${reference.author} (${reference.year}) — ${reference.title}?`;
+
+    return new Promise((resolve) => {
+        pendingDeleteResolve = resolve;
+        confirmDeleteDialog.showModal();
+        cancelDeleteButton.focus();
+    });
+}
+
+cancelDeleteButton.addEventListener("click", () => {
+    confirmDeleteDialog.close("cancel");
+});
+
+confirmDeleteButton.addEventListener("click", () => {
+    confirmDeleteDialog.close("confirm");
+});
+
+confirmDeleteDialog.addEventListener("click", (event) => {
+    if (event.target === confirmDeleteDialog) {
+        confirmDeleteDialog.close("cancel");
+    }
+});
+
+confirmDeleteDialog.addEventListener("close", () => {
+    const confirmed = confirmDeleteDialog.returnValue === "confirm";
+    const resolve = pendingDeleteResolve;
+    pendingDeleteResolve = null;
+    if (resolve) {
+        resolve(confirmed);
+    }
+});
+
 renderReferences();
 setFormMode(false);
 
-/** Focuses the author field when the editor opens. */
 editor.addEventListener("toggle", () => {
     if (editor.open) {
         author.focus();
     }
 });
 
-/** Returns to new-reference mode whenever the reset button is clicked. */
 form.addEventListener("reset", () => {
     queueMicrotask(() => {
-        exitToNewReferenceMode();
+        if (filterModeOn) {
+            author.value = "";
+            title.value = "";
+            year.value = "";
+        } else {
+            author.value = "";
+            title.value = "";
+            year.value = "2000";
+        }
         author.focus();
     });
 });

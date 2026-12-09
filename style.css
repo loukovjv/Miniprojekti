@@ -290,7 +290,6 @@ a:visited {
 }
 
 #reference-list li.rivi a::after {
-  content: " — Muokkaa";
   display: inline-block;
   margin-left: 0.4rem;
   font-size: 0.8rem;
@@ -388,6 +387,70 @@ a:visited {
   box-shadow: none;
   cursor: not-allowed;
   transform: none;
+}
+
+#confirm-delete-dialog {
+  max-width: 440px;
+  width: calc(100% - 2rem);
+  padding: 2rem;
+  color: var(--text-main);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  box-shadow: 0 20px 40px -15px rgba(15, 23, 42, 0.35);
+}
+
+#confirm-delete-dialog::backdrop {
+  background-color: rgba(15, 23, 42, 0.45);
+}
+
+#confirm-delete-dialog h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+#confirm-delete-dialog p {
+  margin: 0 0 1.25rem;
+  color: var(--text-muted);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+#cancel-delete-button,
+#confirm-delete-button {
+  padding: 0.5rem 1rem;
+  font-family: inherit;
+  font-size: 0.925rem;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+#cancel-delete-button {
+  color: var(--text-main);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+}
+
+#cancel-delete-button:hover {
+  background-color: var(--bg-page);
+}
+
+#confirm-delete-button {
+  color: #ffffff;
+  background-color: crimson;
+  border: 1px solid crimson;
+}
+
+#confirm-delete-button:hover {
+  background-color: #b21836;
+  border-color: #b21836;
 }
 
 @media (max-width: 768px) {
