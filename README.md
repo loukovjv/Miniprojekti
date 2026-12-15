@@ -14,6 +14,9 @@ https://app.codecov.io/github/loukovjv/miniprojekti
 Linkki lisenssiin:
 [MIT-lisenssi](LICENSE)
 
+Linkki loppuraportiin:
+https://docs.google.com/document/d/1m2NSZex9fK9CWJEl0LvtombWDQWUX8YNBzJ2Hhp5OxQ/edit?usp=sharing
+
 # Definition of Done							
 User Story voidaan merkitä valmiiksi, kun seuraavat ehdot täyttyvät:							
 							
